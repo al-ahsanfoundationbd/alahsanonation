@@ -57,7 +57,7 @@ const PrayerAlert = () => {
       const at = jt[p];
       const sinceWaqt = (now - waqt) / 60000;
       if (at && now < at && now >= waqt) {
-        const start = Math.max(waqt.getTime(), at.getTime() - MAX_WAQT_WINDOW_MINUTES * 60000);
+        const start = Math.max(waqt.getTime(), at.getTime() - (Number(jp.max_window_minutes) || MAX_WAQT_WINDOW_MINUTES) * 60000);
         if (now < start) continue;
         const slot = Math.floor((now - start) / (repeat * 60000));
         const key = `${today}:${p}:${slot}`;

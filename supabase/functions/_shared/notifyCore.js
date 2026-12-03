@@ -5,7 +5,7 @@
 // idempotency, consent checks, retries) are tested without a network.
 // =====================================================================
 import { PRAYER_LABELS, computeDay, zonedDateString, zonedParts, addDays, planReminders, formatClock, renderTemplate } from "./prayerCore.js";
-import { jamaatTimesForDay, mosqueForDate, reminderOffsets, waqtReminderOffsets } from "./jamaatCore.js";
+import { effectiveJamaatPrefs, jamaatTimesForDay, mosqueForDate, reminderOffsets, waqtReminderOffsets } from "./jamaatCore.js";
 
 export const CHANNELS = ["in_app", "email", "push"];
 export const BACKOFF_MINUTES = [1, 5, 15, 60, 180];
@@ -84,8 +84,10 @@ export function planJobsForUser(adhan, { user, prefs, location, settings, overri
  * @param {any} adhan
  * @param {Record<string, any>} opts
  */
-export function planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque = null, calendar = [], location, settings, overrides = [], global = {}, now = new Date(), lookaheadHours = 6, graceMinutes = 2, channels }) {
-  if (!jamaat?.enabled) return [];
+export function planJamaatJobsForUser(adhan, { user, prefs, jamaat: rawJamaat, policy = null, mosque = null, calendar = [], location, settings, overrides = [], global = {}, now = new Date(), lookaheadHours = 6, graceMinutes = 2, channels }) {
+  if (!rawJamaat?.enabled) return [];
+  // The scheduler always passes the admin's rule; without one, the stored preferences are used as they are.
+  const jamaat = policy ? effectiveJamaatPrefs(rawJamaat, policy) : rawJamaat;
   const chans = channels || enabledChannels(prefs, global, user);
   if (!chans.length || !location) return [];
   const tz = settings?.timezone_override || location.timezone || "UTC";
@@ -108,7 +110,7 @@ export function planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque = nul
     const jt = jamaatTimesForDay({ times, date, timeZone: tz, weekday, custom: jamaat.custom_times || {}, mosque: dayMosque });
     for (const [prayer, at] of Object.entries(jt)) {
       const isJumuah = prayer === "dhuhr" && weekday === 5;
-      const offsets = fromWaqt ? waqtReminderOffsets(times[prayer], at, jamaat.repeat_minutes) : fixed;
+      const offsets = fromWaqt ? waqtReminderOffsets(times[prayer], at, jamaat.repeat_minutes, jamaat.max_window_minutes) : fixed;
       const first = offsets[0];
       for (const off of offsets) {
         const fire = at.getTime() - off * 60000;

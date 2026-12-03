@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useNamaz } from "../context/NamazContext";
 import { Button, Card, Notice, SectionTitle } from "../components/ui";
-import { PRAYERS, addDays } from "../lib/prayer";
+import { PRAYERS, addDays, zonedDateString } from "../lib/prayer";
 import { longDate, prayerLabel, todayIn } from "../lib/format";
 import { localNumber, langMeta } from "../i18n";
 
@@ -18,8 +18,10 @@ const daysBetween = (a, b) => { const out = []; for (let d = a; d <= b; d = addD
 
 function range(mode, anchor) {
   if (mode === "week") { const s = weekStart(anchor); return [s, addDays(s, 6)]; }
+  if (mode === "year") return [`${anchor.slice(0, 4)}-01-01`, `${anchor.slice(0, 4)}-12-31`];
   return [monthStart(anchor), monthEnd(anchor)];
 }
+const PAGE = 1000;
 
 /** How attentive the person was, in gentle words. */
 function level(pct, L) {
@@ -39,18 +41,30 @@ const Report = () => {
   const [from, to] = range(mode, anchor);
   const [pFrom] = range(mode, addDays(from, -1));
 
+  // Days before the account existed don't count as missed.
+  const joined = user?.created_at ? zonedDateString(new Date(user.created_at), timeZone) : "0000-01-01";
+
   const load = useCallback(async () => {
     if (!supabase || !user) return;
-    const { data } = await supabase.from("prayer_tracking").select("prayer_date,prayer,status")
-      .eq("user_id", user.id).gte("prayer_date", pFrom).lte("prayer_date", to);
-    setRows(data || []);
+    // A year is up to ~3,650 rows with the previous year, so read it in pages.
+    const all = [];
+    for (let i = 0; ; i += PAGE) {
+      const { data, error } = await supabase.from("prayer_tracking").select("prayer_date,prayer,status")
+        .eq("user_id", user.id).gte("prayer_date", pFrom).lte("prayer_date", to)
+        .order("prayer_date").range(i, i + PAGE - 1);
+      if (error || !data) break;
+      all.push(...data);
+      if (data.length < PAGE) break;
+    }
+    setRows(all);
   }, [supabase, user, pFrom, to]);
   useEffect(() => { load(); }, [load]);
 
   const byKey = useMemo(() => Object.fromEntries(rows.map((r) => [`${r.prayer_date}:${r.prayer}`, r.status])), [rows]);
 
   const stats = (a, b) => {
-    const days = daysBetween(a, b).filter((d) => d <= today);
+    const tracked = new Set(rows.map((r) => r.prayer_date));
+    const days = daysBetween(a, b).filter((d) => d <= today && (d >= joined || tracked.has(d)));
     const c = { total: days.length * 5, on_time: 0, jamaat: 0, late: 0, qada: 0, missed: 0, unmarked: 0 };
     const per = Object.fromEntries(PRAYERS.map((p) => [p, { prayed: 0, missed: 0 }]));
     for (const d of days) for (const p of PRAYERS) {
@@ -70,8 +84,13 @@ const Report = () => {
   const n = (v) => localNumber(v, lang);
   const title = mode === "week"
     ? `${longDate(from, lang)} – ${longDate(to, lang)}`
+    : mode === "year" ? localNumber(Number(from.slice(0, 4)), lang).replace(/[,٬]/g, "")
     : new Intl.DateTimeFormat(langMeta(lang).locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${from}T12:00:00Z`));
   const shift = (dir) => setAnchor(mode === "week" ? addDays(from, dir * 7) : (dir < 0 ? addDays(from, -1) : addDays(to, 1)));
+  const monthName = (m) => new Intl.DateTimeFormat(langMeta(lang).locale, { month: "long", timeZone: "UTC" }).format(new Date(`${from.slice(0, 4)}-${m}-15T12:00:00Z`));
+  const months = mode === "year" ? Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"))
+    .map((m) => { const a = `${from.slice(0, 4)}-${m}-01`; return { m, a, st: stats(a, monthEnd(a)) }; })
+    .filter((x) => x.st.c.total > 0) : [];
   const lv = level(cur.pct, L);
   const diff = cur.pct - prev.pct;
   const worst = PRAYERS.reduce((w, p) => (cur.per[p].missed > (cur.per[w]?.missed ?? -1) ? p : w), PRAYERS[0]);
@@ -81,7 +100,7 @@ const Report = () => {
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div className="inline-flex rounded-xl border border-gray-200 p-1 dark:border-slate-700" role="tablist">
-          {[["week", L("সাপ্তাহিক", "Weekly")], ["month", L("মাসিক", "Monthly")]].map(([k, label]) => (
+          {[["week", L("সাপ্তাহিক", "Weekly")], ["month", L("মাসিক", "Monthly")], ["year", L("বার্ষিক", "Yearly")]].map(([k, label]) => (
             <button key={k} role="tab" aria-selected={mode === k} type="button" onClick={() => { setMode(k); setAnchor(today); }}
               className={`rounded-lg px-4 py-1.5 text-sm ${mode === k ? "bg-primary text-white" : ""}`}>{label}</button>
           ))}
@@ -94,7 +113,7 @@ const Report = () => {
       </div>
 
       <Card>
-        <SectionTitle>📊 {mode === "week" ? L("সাপ্তাহিক রিপোর্ট", "Weekly report") : L("মাসিক রিপোর্ট", "Monthly report")}</SectionTitle>
+        <SectionTitle>📊 {mode === "week" ? L("সাপ্তাহিক রিপোর্ট", "Weekly report") : mode === "year" ? L("বার্ষিক রিপোর্ট", "Yearly report") : L("মাসিক রিপোর্ট", "Monthly report")}</SectionTitle>
         <p className="-mt-2 mb-4 text-sm text-gray-500 dark:text-slate-400">{title}</p>
         {cur.c.total === 0 ? <Notice tone="blue">{L("এই সময়ের এখনো কোনো দিন আসেনি।", "This period hasn't started yet.")}</Notice> : (
           <>
@@ -128,6 +147,22 @@ const Report = () => {
             </ul>
           </Card>
 
+          {mode === "year" ? (
+            <Card>
+              <SectionTitle>{L("মাসভিত্তিক হিসাব", "Month by month")}</SectionTitle>
+              <ul className="space-y-3">
+                {months.map(({ m, a, st }) => (
+                  <li key={m}>
+                    <button type="button" className="w-full text-start" onClick={() => { setMode("month"); setAnchor(a); }}>
+                      <div className="flex justify-between text-sm"><span className="font-medium">{monthName(m)}</span><span className="text-gray-600 dark:text-slate-300">{n(st.prayed)}/{n(st.c.total)} · {L("জামাতে", "jamaat")} {n(st.c.jamaat)} · {L("পড়েননি", "missed")} {n(st.c.missed + st.c.unmarked)} · <strong>{n(st.pct)}%</strong></span></div>
+                      <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-gray-100 dark:bg-slate-700"><div className={`h-full rounded-full ${st.pct >= 70 ? "bg-green-500" : st.pct >= 40 ? "bg-amber-500" : "bg-red-500"}`} style={{ width: `${st.pct}%` }} /></div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-gray-500 print:hidden">{L("কোনো মাসে চাপ দিলে সেই মাসের দিনভিত্তিক হিসাব দেখাবে।", "Tap a month to see it day by day.")}</p>
+            </Card>
+          ) : (
           <Card>
             <SectionTitle>{L("দিনভিত্তিক হিসাব", "Day by day")}</SectionTitle>
             <div className="overflow-x-auto">
@@ -151,6 +186,7 @@ const Report = () => {
             </p>
             <Link to="/namaz/tracker" className="mt-3 inline-block text-sm text-primary hover:underline print:hidden">{L("ট্র্যাকারে চিহ্ন দিন →", "Mark prayers in the tracker →")}</Link>
           </Card>
+          )}
         </>
       )}
     </>

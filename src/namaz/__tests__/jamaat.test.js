@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as adhan from "adhan";
 import {
-  effectiveSpec, isValidJamaatSpec, jamaatTimesForDay, mosqueForDate, pickMosque, reminderOffsets, resolveJamaatSpec, signJamaatToken, verifyJamaatToken, waqtReminderOffsets,
+  effectiveJamaatPrefs, effectiveSpec, isValidJamaatSpec, jamaatPolicy, jamaatTimesForDay, mosqueForDate, pickMosque, reminderOffsets, resolveJamaatSpec, signJamaatToken, verifyJamaatToken, waqtReminderOffsets,
 } from "../../../supabase/functions/_shared/jamaatCore.js";
 import { planJamaatJobsForUser, planUserJobs, renderJob, skipReason } from "../../../supabase/functions/_shared/notifyCore.js";
 import { computeDay } from "../../../supabase/functions/_shared/prayerCore.js";
@@ -154,5 +154,36 @@ describe("reminders from the start of the waqt (one-tap)", () => {
     expect(skipReason(mid, { ...ctx, now: new Date(mid.scheduled_at) })).toBe("user already answered");
     expect(skipReason(last, { ...ctx, now: new Date(last.scheduled_at) })).toBe(null);
     expect(skipReason(last, { ...ctx, jamaatAnswered: "later", now: new Date(last.scheduled_at) })).toBe("user already answered");
+  });
+});
+
+describe("one rule from the admin panel", () => {
+  it("reads the admin's rule with safe defaults", () => {
+    expect(jamaatPolicy(undefined)).toEqual({ admin_controlled: true, start_from_waqt: true, repeat_minutes: 5, max_window_minutes: 120 });
+    expect(jamaatPolicy({ repeat_minutes: 7, max_window_minutes: 9999 })).toMatchObject({ repeat_minutes: 5, max_window_minutes: 120 });
+    expect(jamaatPolicy({ repeat_minutes: 10, max_window_minutes: 60, admin_controlled: false })).toMatchObject({ repeat_minutes: 10, max_window_minutes: 60, admin_controlled: false });
+  });
+
+  it("overrides old per-user values and custom times when the admin is in control", () => {
+    const old = { enabled: true, start_from_waqt: false, lead_minutes: 15, repeat_minutes: 15, custom_times: { dhuhr: "13:00" } };
+    expect(effectiveJamaatPrefs(old, { repeat_minutes: 5 })).toMatchObject({ start_from_waqt: true, repeat_minutes: 5, custom_times: {}, max_window_minutes: 120 });
+    expect(effectiveJamaatPrefs(old, { admin_controlled: false })).toMatchObject({ start_from_waqt: false, repeat_minutes: 15, custom_times: { dhuhr: "13:00" } });
+    expect(effectiveJamaatPrefs(null, {})).toBe(null);
+  });
+
+  it("caps the window at the admin's limit", () => {
+    const waqt = new Date("2026-12-03T12:00:00Z");
+    const at = new Date("2026-12-03T14:00:00Z");
+    expect(waqtReminderOffsets(waqt, at, 10, 30)).toEqual([30, 20, 10, 0]);
+  });
+
+  it("the scheduler's rule replaces a user's old 'N minutes before' setting", () => {
+    const old = { enabled: true, start_from_waqt: false, lead_minutes: 15, repeat_minutes: 15, custom_times: { dhuhr: "12:30" } };
+    const mosque = { id: "m1", name: "Baitul Aman", jamaat_times: { dhuhr: "12:30" } };
+    const now = new Date("2026-12-03T05:00:00Z");
+    const rows = planJamaatJobsForUser(adhan, { user, prefs, jamaat: old, policy: {}, mosque, location: DHAKA, settings: {}, now, lookaheadHours: 6 });
+    const push = rows.filter((r) => r.channel === "push" && r.payload.prayer === "dhuhr");
+    expect(push[0].template_key).toBe("jamaat_adhan");
+    expect(push.length).toBeGreaterThan(3);
   });
 });

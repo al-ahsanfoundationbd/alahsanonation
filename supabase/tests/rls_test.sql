@@ -232,6 +232,9 @@ do $$ begin
   insert into public.mosque_jamaat_calendar (mosque_id, jamaat_date, jamaat_times) values ('00000000-0000-0000-0000-0000000000a1', '2026-12-06', '{"isha":"20:30"}');
   update public.mosques set is_default = true where id = '00000000-0000-0000-0000-0000000000a1';
   assert (select count(*) from public.mosque_jamaat_calendar) = 2, 'admin manages jamaat calendar';
+  insert into public.prayer_time_overrides (location_key, prayer, start_date, end_date, fixed_time, from_calendar)
+    values ('BD-dhaka', 'fajr', '2026-12-05', '2026-12-05', '05:10', true);
+  delete from public.prayer_time_overrides where from_calendar and location_key = 'BD-dhaka';
   raise notice 'PASS jamaat calendar admin write';
 end $$;
 reset role;

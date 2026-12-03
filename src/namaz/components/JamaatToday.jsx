@@ -52,7 +52,7 @@ const JamaatToday = ({ times, today, now, jamaat }) => {
         {Object.entries(jt).map(([p, at]) => {
           const mins = (at.getTime() - now.getTime()) / 60000;
           // From the first reminder (the waqt, or N minutes before) until 4h after the jamaat.
-          const lead = jp.start_from_waqt ? Math.min(MAX_WAQT_WINDOW_MINUTES, (at - times[p]) / 60000) : (jp.lead_minutes || 30);
+          const lead = jp.start_from_waqt ? Math.min(Number(jp.max_window_minutes) || MAX_WAQT_WINDOW_MINUTES, (at - times[p]) / 60000) : (jp.lead_minutes || 30);
           const open = mins <= Math.max(lead, 0) && mins > -240;
           // "Getting ready" shows until the jamaat; after it, ask whether they prayed.
           const done = answers[p] === "preparing" && mins <= 0 ? null : answers[p];
