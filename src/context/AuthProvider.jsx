@@ -295,7 +295,7 @@ const AuthProvider = ({ children }) => {
       throw new Error("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।");
     }
 
-    await fetch(getApiUrl("auth-set-password"), {
+    const response = await fetch(getApiUrl("auth-set-password"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -306,6 +306,10 @@ const AuthProvider = ({ children }) => {
         password,
       }),
     });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) {
+      throw new Error(data.error || "পাসওয়ার্ড সংরক্ষণ করা যায়নি।");
+    }
 
     setPendingRecovery(false);
     return Promise.resolve();
