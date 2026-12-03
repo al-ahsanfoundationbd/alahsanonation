@@ -1,39 +1,52 @@
 import { FaFacebookF, FaInstagram, FaTwitter, FaYoutube, FaLinkedinIn } from "react-icons/fa6";
 import { NavLink } from "react-router-dom";
 import { useBranding } from "../context/BrandingContext";
+import { FaExternalLinkAlt } from "react-icons/fa";
 
 const Footer = () => {
   const { settings } = useBranding();
   const contact = settings.contact || {};
 
   return (
-    <footer className="relative bg-primary rounded-2xl p-8 md:p-10 w-11/12 mx-auto text-BgColor mt-12 shadow-lg">
-      {/* Content */}
+    <footer className="relative bg-primary rounded-2xl p-8 md:p-10 w-11/12 mx-auto text-white mt-12 shadow-lg">
       <div className="flex flex-col lg:flex-row lg:justify-between gap-8">
         {/* About Us Section */}
         <div className="space-y-4 max-w-sm">
           <div className="flex items-center gap-3">
-            {settings.logo && (
-              <img src={settings.logo} alt={settings.siteName} className="h-8 w-8 rounded object-contain bg-white p-0.5" />
-            )}
+            <img
+              src={settings.logo || "/namaz-icon-192.png"}
+              alt={settings.siteName}
+              className="h-9 w-9 rounded-lg object-contain bg-white p-1"
+            />
             <h2 className="text-2xl font-bold tracking-tight text-white">{settings.siteName}</h2>
           </div>
 
           <p className="text-sm md:text-base text-gray-100 leading-relaxed">
-            {contact.footerDescription || settings.overview || "মানবিক সহায়তা ও শীতবস্ত্র বিতরণের মাধ্যমে মানুষের পাশে দাঁড়াই। আমাদের উদ্যোগে যুক্ত হোন।"}
+            {contact.footerDescription || "আল-আহসান নামাজ পোর্টাল — দৈনন্দিন নামাজের নির্ভুল সময়সূচি, কিবলা দিকনির্দেশনা, নামাজ ট্র্যাকার ও ওয়াক্তের রিমাইন্ডার সুবিধা।"}
           </p>
         </div>
 
         {/* Navigation Links */}
         <div className="space-y-3">
-          <p className="text-base font-bold text-white uppercase tracking-wider">{contact.quickLinksTitle || "দ্রুত লিংক"}</p>
+          <p className="text-base font-bold text-white uppercase tracking-wider">{contact.quickLinksTitle || "নামাজ পোর্টাল"}</p>
           <ul className="space-y-2 flex flex-col text-sm text-gray-100">
-            <li><NavLink to="/campaigns" className="hover:underline">{settings.navCampaignsText || "অনুদান কার্যক্রম"}</NavLink></li>
-            <li><NavLink to="/donate" className="hover:underline">{settings.navDonateText || "অর্থ অনুদান"}</NavLink></li>
-            <li><NavLink to="/how-to-help" className="hover:underline">{settings.navHowToHelpText || "কীভাবে সহায়তা করবেন"}</NavLink></li>
-            <li><NavLink to="/about" className="hover:underline">{settings.navAboutText || "আমাদের সম্পর্কে"}</NavLink></li>
-            <li><NavLink to="/contact" className="hover:underline">{settings.navContactText || "যোগাযোগ"}</NavLink></li>
-            <li><NavLink to="/admin" className="hover:underline text-xs opacity-75">অ্যাডমিন প্রবেশ</NavLink></li>
+            <li><NavLink to="/namaz" className="hover:underline">আজকের নামাজের সময়</NavLink></li>
+            <li><NavLink to="/namaz/calendar" className="hover:underline">মাসিক নামাজের ক্যালেন্ডার</NavLink></li>
+            <li><NavLink to="/namaz/qibla" className="hover:underline">কিবলা কম্পাস</NavLink></li>
+            <li><NavLink to="/namaz/tracker" className="hover:underline">ব্যক্তিগত নামাজ ট্র্যাকার</NavLink></li>
+            <li><NavLink to="/namaz/notifications" className="hover:underline">রিমাইন্ডার ও নোটিফিকেশন</NavLink></li>
+            <li><NavLink to="/namaz/settings" className="hover:underline">লোকেশন ও হিসাব সেটিংস</NavLink></li>
+            <li>
+              <a
+                href="https://alahsanfoundation.site"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline inline-flex items-center gap-1 font-semibold text-amber-200"
+              >
+                <span>আমাদের ফাউন্ডেশন</span>
+                <FaExternalLinkAlt className="text-xs" />
+              </a>
+            </li>
           </ul>
         </div>
 
@@ -44,6 +57,11 @@ const Footer = () => {
             <li>{contact.address || "বাংলাদেশ"}</li>
             <li>{contact.email || "alahsanfoundationbangladesh@gmail.com"}</li>
             <li>{contact.helplineLabel || "হেল্পলাইন"}: {contact.phone || "+৮৮০ ১৩১২৫১৫৬৪৩"}</li>
+            <li className="pt-2">
+              <NavLink to="/about" className="hover:underline block text-xs opacity-90">আমাদের সম্পর্কে</NavLink>
+              <NavLink to="/contact" className="hover:underline block text-xs opacity-90 mt-1">যোগাযোগ করুন</NavLink>
+              <NavLink to="/admin" className="hover:underline block text-xs opacity-75 mt-1">অ্যাডমিন প্রবেশ</NavLink>
+            </li>
           </ul>
         </div>
       </div>
@@ -53,7 +71,7 @@ const Footer = () => {
       {/* Bottom Bar */}
       <aside className="flex items-center justify-between flex-col md:flex-row gap-4">
         <p className="text-xs md:text-sm text-gray-200 text-center md:text-left">
-          {contact.copyrightText || `কপিরাইট © ${new Date().getFullYear()} · সর্বস্বত্ব সংরক্ষিত — ${settings.siteName}`}
+          {contact.copyrightText || `কপিরাইট © 2026 · সর্বস্বত্ব সংরক্ষিত — ${settings.siteName}`}
         </p>
         <div className="flex items-center space-x-3">
           {contact.facebookUrl && (

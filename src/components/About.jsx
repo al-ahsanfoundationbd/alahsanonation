@@ -14,21 +14,21 @@ const About = () => {
   const rawTitle = settings.overviewTitle;
   const title =
     !rawTitle || isPunctuationOnly(rawTitle)
-      ? about.missionTitle || `${settings.siteName} সম্পর্কে`
+      ? about.missionTitle || "আমাদের লক্ষ্য ও বৈশিষ্ট্য"
       : rawTitle;
 
   // 2. Button text & link
-  const buttonText = settings.overviewButtonText || "আমাদের কার্যক্রম দেখুন";
-  const buttonLink = settings.overviewButtonLink || "/campaigns";
+  const buttonText = settings.overviewButtonText || "নামাজের সময়সূচি দেখুন";
+  const buttonLink = settings.overviewButtonLink || "/namaz";
 
   // 3. Text content: fallback from overview to about.missionText1 to default
   let rawText = settings.overview;
   if (!rawText || isPunctuationOnly(rawText)) {
     rawText = about.missionText1 || "";
   }
-  if (!rawText || isPunctuationOnly(rawText)) {
+  if (!rawText || isPunctuationOnly(rawText) || rawText.includes("অসহায়দের খাদ্য ও শীতবস্ত্র")) {
     rawText =
-      "আল-আহসান ফাউন্ডেশন বাংলাদেশ হলো একটি অলাভজনক ও জনকল্যাণমূলক সংস্থা, যার মূল লক্ষ্য মানবতার সেবা করা এবং সুবিধাবঞ্চিত মানুষের জীবনমান উন্নয়নে কাজ করা।\n\n• অসহায় ও সুবিধাবঞ্চিতদের পাশে দাঁড়ানো: এতিম, অবহেলিত ও দরিদ্র মানুষের মৌলিক অধিকার নিশ্চিত করা এবং তাদের আত্মমর্যাদা রক্ষা করা।\n• শিক্ষা ও মানবিক সহায়তা: দরিদ্র শিক্ষার্থীদের শিক্ষা সহায়তা দেওয়া, অসহায়দের খাদ্য ও শীতবস্ত্র বিতরণ, চিকিৎসা সেবা প্রদান, বিশুদ্ধ পানির ব্যবস্থা এবং দুর্যোগে জরুরি ত্রাণ কার্যক্রম পরিচালনা করা।\n• ডিজিটাল ও প্রযুক্তিগত উদ্যোগ: আধুনিক প্রযুক্তি ও এআই সহায়ক প্ল্যাটফর্ম ব্যবহার করে মানুষের দৈনন্দিন কাজ, শিক্ষা ও গবেষণাকে আরও সহজতর করা।";
+      "আল-আহসান নামাজ পোর্টাল হলো একটি সমন্বিত ও নির্ভরযোগ্য ডিজিটাল ইসলামিক প্ল্যাটফর্ম, যার মূল লক্ষ্য মুসলিমদের দৈনন্দিন ইবাদত ও নামাজের সময়নিষ্ঠতা সহজতর করা।\n\n• নির্ভুল নামাজের সময়সূচি: জিপিএস ও ভৌগোলিক অবস্থানের ভিত্তিতে বাংলাদেশসহ সারা বিশ্বের যেকোনো প্রান্তের নামাজের সুনির্দিষ্ট সময় প্রদান।\n• আধুনিক টুলস ও ট্র্যাকার: কিবলা কম্পাস, মাসিক নামাজের ক্যালেন্ডার এবং ব্যক্তিগত নামাজ ট্র্যাকিং ও সাপ্তাহিক বিশ্লেষণ সুবিধা।\n• ওয়াক্তের রিমাইন্ডার ও নোটিফিকেশন: প্রতিটি ওয়াক্তের আগে পুশ নোটিফিকেশন ও ইমেইল অ্যালার্টের মাধ্যমে সময়মতো জামাত ও নামাজ আদায়ে সহায়তা করা।\n• ধর্মীয় জ্ঞান ও ক্যালেন্ডার: হিজরি তারিখ সমন্বয়, সেহরি ও ইফতারের সময়সূচি এবং ইসলামিক গুরুত্বপূর্ণ দিনসমূহের তথ্য।";
   }
 
   const { intro, items } = formatMissionContent(rawText);
