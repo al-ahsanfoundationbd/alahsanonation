@@ -3,7 +3,8 @@
 // every job has a deterministic idempotency key.
 import * as adhan from "npm:adhan@4.4.3";
 import { adminClient, corsHeaders, enqueue, healthLog, isCronAuthorized, json, platformSettings } from "../_shared/server.ts";
-import { enabledChannels, planAnnouncementJobs, planJamaatJobsForUser, planJobsForUser } from "../_shared/notifyCore.js";
+import { enabledChannels, planAnnouncementJobs, planUserJobs } from "../_shared/notifyCore.js";
+import { pickMosque } from "../_shared/jamaatCore.js";
 
 const PAGE = 500;
 
@@ -24,7 +25,11 @@ Deno.serve(async (req) => {
     const defaultLoc = settings.default_location || null;
     const defaultCalc = settings.default_calculation || {};
     const { data: overrides } = await db.from("prayer_time_overrides").select("*").eq("is_active", true);
-    const { data: mosques } = await db.from("mosques").select("id,name,jamaat_times").eq("is_active", true);
+    const { data: mosques } = await db.from("mosques").select("id,name,jamaat_times,is_default").eq("is_active", true);
+    // Admin's date-wise jamaat calendar around today (covers every timezone).
+    const day = (n: number) => new Date(now.getTime() + n * 86400000).toISOString().slice(0, 10);
+    const { data: calendar } = await db.from("mosque_jamaat_calendar").select("mosque_id,jamaat_date,jamaat_times,note")
+      .gte("jamaat_date", day(-2)).lte("jamaat_date", day(2));
 
     let planned = 0, inserted = 0, users = 0;
     const allForAnnouncements: any[] = [];
@@ -52,13 +57,13 @@ Deno.serve(async (req) => {
         const loc = locs?.find((l) => l.user_id === p.user_id) || defaultLoc;
         const cs = { ...defaultCalc, ...(calc?.find((c) => c.user_id === p.user_id) || {}) };
         const channels = enabledChannels(p, global, user);
-        const jobs = planJobsForUser(adhan, { user, prefs: p, location: loc, settings: cs, overrides: overrides || [], global, ramadan, now, lookaheadHours: lookahead, channels });
-        rows.push(...jobs);
-        const jamaat = jamaatRows?.find((j) => j.user_id === p.user_id);
-        if (jamaat) {
-          const mosque = mosques?.find((m) => m.id === jamaat.mosque_id) || null;
-          rows.push(...planJamaatJobsForUser(adhan, { user, prefs: p, jamaat, mosque, location: loc, settings: cs, overrides: overrides || [], global, now, lookaheadHours: lookahead, channels }));
-        }
+        const jamaat = jamaatRows?.find((j) => j.user_id === p.user_id) || null;
+        // The user's mosque, else the admin's default mosque.
+        const mosque = jamaat ? pickMosque(jamaat, mosques || []) : null;
+        rows.push(...planUserJobs(adhan, {
+          user, prefs: p, jamaat, mosque, calendar: calendar || [], location: loc, settings: cs, overrides: overrides || [],
+          global, ramadan, now, lookaheadHours: lookahead, channels,
+        }));
         users++;
       }
       planned += rows.length;

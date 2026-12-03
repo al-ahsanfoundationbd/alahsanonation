@@ -5,7 +5,7 @@
 // idempotency, consent checks, retries) are tested without a network.
 // =====================================================================
 import { PRAYER_LABELS, computeDay, zonedDateString, zonedParts, addDays, planReminders, formatClock, renderTemplate } from "./prayerCore.js";
-import { jamaatTimesForDay, reminderOffsets } from "./jamaatCore.js";
+import { jamaatTimesForDay, mosqueForDate, reminderOffsets, waqtReminderOffsets } from "./jamaatCore.js";
 
 export const CHANNELS = ["in_app", "email", "push"];
 export const BACKOFF_MINUTES = [1, 5, 15, 60, 180];
@@ -35,7 +35,7 @@ export function enabledChannels(prefs, global = {}, { emailVerified = false, has
  * @param {Record<string, any>} opts
  * @returns {Array<Record<string, any>>}
  */
-export function planJobsForUser(adhan, { user, prefs, location, settings, overrides = [], global = {}, ramadan = {}, now = new Date(), lookaheadHours = 6, graceMinutes = 2, channels }) {
+export function planJobsForUser(adhan, { user, prefs, location, settings, overrides = [], global = {}, ramadan = {}, now = new Date(), lookaheadHours = 6, graceMinutes = 2, channels, suppress = null }) {
   const chans = channels || enabledChannels(prefs, global, user);
   if (!chans.length || !location) return [];
   const tz = settings?.timezone_override || location.timezone || "UTC";
@@ -54,6 +54,8 @@ export function planJobsForUser(adhan, { user, prefs, location, settings, overri
     for (const r of planReminders({ times, date, prefs, weekday, ramadan })) {
       const at = r.fire_at.getTime();
       if (at < from || at > to) continue;
+      // The jamaat stream already opens with the adhan message at this moment.
+      if (suppress && r.kind === "prayer_reminder" && r.offset === 0 && suppress.has(`${date}:${r.prayer}`)) continue;
       for (const channel of chans) {
         rows.push({
           user_id: user.id, channel, kind: r.kind, template_key: r.template_key,
@@ -72,14 +74,17 @@ export function planJobsForUser(adhan, { user, prefs, location, settings, overri
 }
 
 /**
- * Jamaat reminders for one user: from `lead_minutes` before the jamaat until it
- * starts, every `repeat_minutes`. Push repeats (each one replaces the last on
- * the device); email and in-app go once, on the first reminder, so inboxes are
- * not flooded. Stops early when the user answers (checked at send time).
+ * Jamaat reminders for one user, every `repeat_minutes` until the jamaat starts.
+ * With `start_from_waqt` (the one-tap default) they begin right when the waqt
+ * begins: the first one carries the adhan message and opens the adhan in the
+ * app. Otherwise they begin `lead_minutes` before the jamaat. Push repeats
+ * (each one replaces the last on the device); email and in-app go once, on the
+ * first reminder, so inboxes are not flooded. Stops early when the user answers
+ * (checked at send time). `calendar` holds the admin's date-wise jamaat times.
  * @param {any} adhan
  * @param {Record<string, any>} opts
  */
-export function planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque = null, location, settings, overrides = [], global = {}, now = new Date(), lookaheadHours = 6, graceMinutes = 2, channels }) {
+export function planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque = null, calendar = [], location, settings, overrides = [], global = {}, now = new Date(), lookaheadHours = 6, graceMinutes = 2, channels }) {
   if (!jamaat?.enabled) return [];
   const chans = channels || enabledChannels(prefs, global, user);
   if (!chans.length || !location) return [];
@@ -88,9 +93,8 @@ export function planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque = nul
   const to = now.getTime() + lookaheadHours * 3600000;
   const today = zonedDateString(now, tz);
   const lang = prefs?.language === "en" ? "en" : "bn";
-  const offsets = reminderOffsets(jamaat.lead_minutes, jamaat.repeat_minutes);
-  const first = offsets[0];
-  const place = mosque?.name || location.label || location.city || "";
+  const fromWaqt = Boolean(jamaat.start_from_waqt);
+  const fixed = reminderOffsets(jamaat.lead_minutes, jamaat.repeat_minutes);
   const rows = [];
   for (const date of [addDays(today, -1), today, addDays(today, 1)]) {
     const times = computeDay(adhan, {
@@ -99,22 +103,28 @@ export function planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque = nul
     });
     const [y, m, d] = date.split("-").map(Number);
     const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-    const jt = jamaatTimesForDay({ times, date, timeZone: tz, weekday, custom: jamaat.custom_times || {}, mosque });
+    const dayMosque = mosqueForDate(mosque, calendar, date);
+    const place = dayMosque?.name || location.label || location.city || "";
+    const jt = jamaatTimesForDay({ times, date, timeZone: tz, weekday, custom: jamaat.custom_times || {}, mosque: dayMosque });
     for (const [prayer, at] of Object.entries(jt)) {
       const isJumuah = prayer === "dhuhr" && weekday === 5;
+      const offsets = fromWaqt ? waqtReminderOffsets(times[prayer], at, jamaat.repeat_minutes) : fixed;
+      const first = offsets[0];
       for (const off of offsets) {
         const fire = at.getTime() - off * 60000;
         if (fire < from || fire > to) continue;
+        const adhanCall = fromWaqt && off === first && off > 0;
         for (const channel of chans) {
           if (channel !== "push" && off !== first) continue;
           rows.push({
-            user_id: user.id, channel, kind: "jamaat_reminder", template_key: off === 0 ? "jamaat_now" : "jamaat_reminder",
+            user_id: user.id, channel, kind: "jamaat_reminder",
+            template_key: off === 0 ? "jamaat_now" : adhanCall ? "jamaat_adhan" : "jamaat_reminder",
             scheduled_at: new Date(fire).toISOString(), max_attempts: 1,
             idempotency_key: idempotencyKey(user.id, channel, `jamaat:${date}:${prayer}:${off}`),
             payload: {
               prayer, prayer_label: PRAYER_LABELS[lang][isJumuah ? "jumuah" : prayer],
               prayer_time: at.toISOString(), minutes: off, date, timezone: tz, location: place, language: lang,
-              tag: `jamaat:${date}:${prayer}`,
+              tag: `jamaat:${date}:${prayer}`, ...(adhanCall ? { adhan: true, waqt_time: times[prayer].toISOString() } : {}),
             },
           });
         }
@@ -122,6 +132,21 @@ export function planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque = nul
     }
   }
   return rows;
+}
+
+/** `date:prayer` pairs whose jamaat stream opens with the adhan message. */
+export function adhanKeys(jamaatRows = []) {
+  return new Set(jamaatRows.filter((r) => r.payload?.adhan).map((r) => `${r.payload.date}:${r.payload.prayer}`));
+}
+
+/**
+ * Every reminder for one user: jamaat stream (if on) plus the regular prayer
+ * reminders, without sending two messages at the start of the same waqt.
+ */
+export function planUserJobs(adhan, opts) {
+  const jamaatRows = opts.jamaat ? planJamaatJobsForUser(adhan, opts) : [];
+  const suppress = adhanKeys(jamaatRows);
+  return [...planJobsForUser(adhan, { ...opts, suppress }), ...jamaatRows];
 }
 
 /** Jobs for a published announcement, one per enabled channel per opted-in user. */
@@ -154,7 +179,9 @@ export function skipReason(job, { prefs, global = {}, profile, emailVerified, ja
   if (job.kind !== "test") {
     if (job.kind === "announcement" && !prefs.announcements_enabled) return "announcements disabled";
     if (job.kind === "jamaat_reminder" && !jamaat?.enabled) return "jamaat reminders turned off";
-    if (job.kind === "jamaat_reminder" && jamaatAnswered) return "user already answered";
+    // "Preparing" stops the repeats but still lets the "jamaat is starting" call through.
+    if (job.kind === "jamaat_reminder" && jamaatAnswered
+      && !(jamaatAnswered === "preparing" && Number(job.payload?.minutes) === 0)) return "user already answered";
     if (job.channel === "email" && (!prefs.email_enabled || !prefs.email_consent_at)) return "email disabled or no consent";
     if (job.channel === "push" && (!prefs.push_enabled || !prefs.push_consent_at)) return "push disabled or no consent";
     if (job.channel === "in_app" && !prefs.in_app_enabled) return "in-app disabled";

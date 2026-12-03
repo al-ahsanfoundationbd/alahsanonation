@@ -13,6 +13,8 @@ self.addEventListener("push", (event) => {
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),
     requireInteraction: Boolean(data.requireInteraction),
+    vibrate: Array.isArray(data.vibrate) ? data.vibrate : undefined,
+    silent: false,
     actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : undefined,
     data: { url: data.url || "/namaz", respond: data.respond || null },
   }));
@@ -31,7 +33,7 @@ self.addEventListener("notificationclick", (event) => {
   const n = event.notification;
   const data = n.data || {};
   n.close();
-  // Jamaat reminder action buttons ("going" / "later"): answer without opening the app.
+  // Jamaat reminder action buttons ("preparing" / "going" / "later"): answer without opening the app.
   if (event.action && data.respond && data.respond.url) {
     event.waitUntil((async () => {
       try {
@@ -41,12 +43,13 @@ self.addEventListener("notificationclick", (event) => {
         });
         if (!res.ok) throw new Error(String(res.status));
         const bn = !/^en/i.test(self.navigator.language || "");
-        await self.registration.showNotification(event.action === "going"
-          ? (bn ? "জাযাকাল্লাহু খাইরান 🤲" : "JazakAllahu khairan 🤲")
-          : (bn ? "ঠিক আছে, পরে পড়ে নিতে ভুলবেন না" : "OK, don't forget to pray"), {
-          body: event.action === "going"
-            ? (bn ? "ট্র্যাকারে জামাতে নামাজ হিসেবে লেখা হয়েছে।" : "Marked as prayed in jamaat in your tracker.")
-            : (bn ? "পড়ার পর ট্র্যাকারে চিহ্ন দিন।" : "Mark it in your tracker after you pray."),
+        const msg = {
+          going: [bn ? "জাযাকাল্লাহু খাইরান 🤲" : "JazakAllahu khairan 🤲", bn ? "ট্র্যাকারে জামাতে নামাজ হিসেবে লেখা হয়েছে।" : "Marked as prayed in jamaat in your tracker."],
+          preparing: [bn ? "মাশাআল্লাহ, জামাতে দেখা হবে 🕌" : "MashaAllah, see you at the jamaat 🕌", bn ? "আর বারবার মনে করাব না; জামাত শুরুর সময় একবার জানাব।" : "No more repeats; we'll call once when the jamaat starts."],
+          later: [bn ? "ঠিক আছে, পরে পড়ে নিতে ভুলবেন না" : "OK, don't forget to pray", bn ? "পড়ার পর ট্র্যাকারে চিহ্ন দিন।" : "Mark it in your tracker after you pray."],
+        }[event.action] || [bn ? "ধন্যবাদ" : "Thank you", ""];
+        await self.registration.showNotification(msg[0], {
+          body: msg[1],
           icon: "/namaz-icon-192.png", badge: "/namaz-icon-192.png", tag: n.tag || undefined,
         });
       } catch {

@@ -10,6 +10,8 @@ and keeps the current theme (blue primary, gold accent, light/dark).
 | `/namaz/calendar` | Monthly schedule (print-friendly) |
 | `/namaz/qibla` | Qibla bearing + device compass (where the browser allows it) |
 | `/namaz/tracker` | Personal prayer tracker (signed in) |
+| `/namaz/report` | Weekly (Sat–Fri) and monthly report: prayed / missed / not marked, jamaat count, consistency %, change vs previous period, by-prayer bars, day-by-day grid, gentle "how attentive" message |
+| `/namaz/jamaat` | Month view of a mosque's jamaat times, with the admin's date-wise changes highlighted |
 | `/namaz/settings` | Location (GPS or manual, explicitly chosen), saved/default locations, calculation method, Asr madhab, high-latitude rule, timezone and per-prayer offsets |
 | `/namaz/notifications` | Channels (in-app / email / push), consent, per-prayer timings (60/30/15/5/at time), Jumu'ah, Sehri/Iftar, announcements, devices, test button |
 | `/namaz/inbox` | In-app notifications |
@@ -17,6 +19,16 @@ and keeps the current theme (blue primary, gold accent, light/dark).
 | `/namaz/admin/*` | Super Admin / admin control panel |
 
 Languages: Bengali (default), English, Arabic (RTL).
+
+## 0. One-tap reminders, adhan and jamaat calendar (Dec 2026)
+
+* **"রিমাইন্ডার সেট করুন" (one tap)** on the Today page: turns on push for this device (falls back to in-app if the browser blocks it), in-app notifications, an at-time reminder for all five prayers and jamaat reminders that **start at the waqt** and repeat every 5 minutes until the jamaat. Users don't pick anything else; the admin's ★ default mosque is used until they choose their own.
+* **Adhan**: the first reminder of each waqt uses the new `jamaat_adhan` template ("হাইয়া আলাস সালাহ …") and opens `/namaz?adhan=<prayer>`. When the portal is open, a pop-up appears at the waqt and plays the adhan (`public/namaz-adhan.mp3`, or the URL the super admin sets under Admin → Mosques & jamaat → Adhan sound). Browsers don't allow custom sounds in push notifications, so on a closed app the device's notification sound plays and tapping it opens the adhan.
+* **Every 5 minutes until the jamaat**: push repeats (each replaces the previous on the device) and the in-app pop-up returns with **🧎 প্রস্তুত হচ্ছি** (getting ready), **🤲 পড়ে ফেলেছি** and **⏰ পরে পড়ব**. "Getting ready" stops the repeats but still sends the "jamaat is starting" call; "prayed" writes the tracker. The regular "prayer time" message is not sent on top of the adhan message.
+* **Date-wise jamaat calendar** (Admin → Jamaat calendar): override any mosque's jamaat time for specific dates (with a "fill range" helper and a note per day). The scheduler and the app use it automatically.
+* Migration `20261203000600_namaz_one_tap_adhan_calendar.sql`: `jamaat_preferences.start_from_waqt`, `mosques.is_default` (one at most), `mosque_jamaat_calendar` (public read, admin write, audited), `preparing` answer, `adhan` platform setting, `jamaat_adhan` templates. Existing users keep their current "N minutes before" setting until they tap the button or switch "Start at the waqt" on.
+* Deploy: apply the migration, then redeploy `notification-scheduler`, `notification-dispatcher` and `jamaat-respond`.
+* Adhan recording: "The Adhan - Muslim Call to Prayer" by Aaqib Azeez, via Wikimedia Commons (uploader Atcovi), CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3
 
 ## 1. Architecture
 

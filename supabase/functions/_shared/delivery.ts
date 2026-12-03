@@ -44,10 +44,10 @@ export async function deliverDueJobs(db: SupabaseClient, { batch = 200 }: { batc
   const [{ data: jamaatPrefs }, { data: answers }] = jamaatUsers.length
     ? await Promise.all([
       db.from("jamaat_preferences").select("user_id,enabled").in("user_id", jamaatUsers),
-      db.from("jamaat_responses").select("user_id,prayer_date,prayer").in("user_id", jamaatUsers).in("prayer_date", jamaatDates),
+      db.from("jamaat_responses").select("user_id,prayer_date,prayer,response").in("user_id", jamaatUsers).in("prayer_date", jamaatDates),
     ])
     : [{ data: [] }, { data: [] }];
-  const answered = new Set((answers || []).map((a: any) => `${a.user_id}|${a.prayer_date}|${a.prayer}`));
+  const answered = new Map((answers || []).map((a: any) => [`${a.user_id}|${a.prayer_date}|${a.prayer}`, a.response || "answered"]));
   const actionSecret = Deno.env.get("JAMAAT_ACTION_SECRET") || Deno.env.get("CRON_SECRET") || "";
   const respondFn = `${(Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "")}/functions/v1/jamaat-respond`;
 
@@ -59,7 +59,7 @@ export async function deliverDueJobs(db: SupabaseClient, { batch = 200 }: { batc
     const sig = await signJamaatToken(fields, actionSecret);
     const qs = new URLSearchParams({ ...fields, s: sig }).toString();
     const base = `${siteUrl}/namaz/respond?${qs}`;
-    return { respond_url: base, going_url: `${base}&r=going`, later_url: `${base}&r=later`, prayed_url: `${base}&r=prayed`, _token: { ...fields, s: sig } };
+    return { respond_url: base, going_url: `${base}&r=going`, later_url: `${base}&r=later`, prayed_url: `${base}&r=prayed`, preparing_url: `${base}&r=preparing`, _token: { ...fields, s: sig } };
   };
 
   const verified = new Map<string, boolean>();
@@ -90,15 +90,23 @@ export async function deliverDueJobs(db: SupabaseClient, { batch = 200 }: { batc
       if (!pushReady) return { ok: false, permanent: true, provider: "webpush", error: "VAPID keys not configured" };
       const devices = ctx.pushSubs || [];
       if (!devices.length) return { ok: false, permanent: true, provider: "webpush", error: "no active push devices" };
+      const en = job.payload?.language === "en";
+      const isNow = Number(job.payload?.minutes) === 0;
+      // Before the jamaat: "Preparing" / "Later". When it starts: "Going" / "Later".
+      const actions = isNow
+        ? (en ? [{ action: "going", title: "✅ Going to pray" }, { action: "later", title: "⏰ I'll pray later" }]
+          : [{ action: "going", title: "✅ নামাজে যাচ্ছি" }, { action: "later", title: "⏰ পরে পড়ব" }])
+        : (en ? [{ action: "preparing", title: "🧎 Getting ready" }, { action: "later", title: "⏰ I'll pray later" }]
+          : [{ action: "preparing", title: "🧎 প্রস্তুত হচ্ছি" }, { action: "later", title: "⏰ পরে পড়ব" }]);
+      // The adhan message opens the app on the adhan player.
+      const openUrl = job.payload?.adhan ? `/namaz?adhan=${job.payload.prayer}` : msg.link;
       const payload = JSON.stringify(job.kind === "jamaat_reminder" && msg.token
         ? {
-          title: msg.title, body: msg.body, url: msg.link, tag: job.payload?.tag || job.idempotency_key, requireInteraction: true,
-          actions: job.payload?.language === "en"
-            ? [{ action: "going", title: "✅ Going to pray" }, { action: "later", title: "⏰ I'll pray later" }]
-            : [{ action: "going", title: "✅ নামাজে যাচ্ছি" }, { action: "later", title: "⏰ পরে পড়ব" }],
+          title: msg.title, body: msg.body, url: openUrl, tag: job.payload?.tag || job.idempotency_key, requireInteraction: true,
+          vibrate: job.payload?.adhan ? [300, 150, 300, 150, 600] : [200, 100, 200], actions,
           respond: { url: respondFn, body: msg.token },
         }
-        : { title: msg.title, body: msg.body, url: msg.link, tag: job.idempotency_key });
+        : { title: msg.title, body: msg.body, url: job.kind === "prayer_reminder" && Number(job.payload?.minutes) === 0 ? `/namaz?adhan=${job.payload?.prayer}` : msg.link, tag: job.idempotency_key });
       const logs: any[] = [];
       let anyOk = false, allGone = true;
       for (const s of devices) {
@@ -129,7 +137,7 @@ export async function deliverDueJobs(db: SupabaseClient, { batch = 200 }: { batc
       getContext: async () => ({ prefs, profile, global, email: profile?.email, emailVerified: verified.get(job.user_id),
         pushSubs: (subs || []).filter((s: any) => s.user_id === job.user_id),
         jamaat: (jamaatPrefs || []).find((j: any) => j.user_id === job.user_id),
-        jamaatAnswered: answered.has(`${job.user_id}|${job.payload?.date}|${job.payload?.prayer}`) }),
+        jamaatAnswered: answered.get(`${job.user_id}|${job.payload?.date}|${job.payload?.prayer}`) || false }),
     });
     await db.from("notification_jobs").update(outcome.update).eq("id", job.id);
     if (outcome.logs.length) {

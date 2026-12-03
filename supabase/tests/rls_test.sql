@@ -196,4 +196,43 @@ do $$ begin
   raise notice 'PASS jamaat admin';
 end $$;
 reset role;
+-- ---------- Jamaat calendar, default mosque, "preparing" ----------
+insert into public.mosque_jamaat_calendar (mosque_id, jamaat_date, jamaat_times, note)
+  values ('00000000-0000-0000-0000-0000000000a1', '2026-12-05', '{"fajr":"05:45"}', 'winter');
+insert into public.jamaat_responses (user_id, prayer_date, prayer, response) values ('00000000-0000-0000-0000-00000000000a', '2026-12-03', 'asr', 'preparing');
+do $$ begin
+  begin
+    update public.mosques set is_default = true;  -- two mosques cannot both be default
+    raise exception 'only one default mosque allowed';
+  exception when unique_violation then null; end;
+  raise notice 'PASS one default mosque';
+end $$;
+select pg_temp.as_user(null);
+set role anon;
+do $$ begin
+  assert (select count(*) from public.mosque_jamaat_calendar) = 1, 'anon reads jamaat calendar';
+  raise notice 'PASS jamaat calendar public read';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+do $$ begin
+  begin
+    insert into public.mosque_jamaat_calendar (mosque_id, jamaat_date) values ('00000000-0000-0000-0000-0000000000a1', '2026-12-06');
+    raise exception 'B should not edit the jamaat calendar';
+  exception when insufficient_privilege then null; end;
+  update public.mosque_jamaat_calendar set note = 'hacked';
+  assert (select note from public.mosque_jamaat_calendar limit 1) = 'winter', 'B cannot change the calendar';
+  raise notice 'PASS jamaat calendar admin only';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ff');
+set role authenticated;
+do $$ begin
+  insert into public.mosque_jamaat_calendar (mosque_id, jamaat_date, jamaat_times) values ('00000000-0000-0000-0000-0000000000a1', '2026-12-06', '{"isha":"20:30"}');
+  update public.mosques set is_default = true where id = '00000000-0000-0000-0000-0000000000a1';
+  assert (select count(*) from public.mosque_jamaat_calendar) = 2, 'admin manages jamaat calendar';
+  raise notice 'PASS jamaat calendar admin write';
+end $$;
+reset role;
 select 'ALL RLS TESTS PASSED' as result;

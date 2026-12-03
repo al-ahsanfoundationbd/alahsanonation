@@ -7,11 +7,13 @@
 import { PRAYERS, zonedTimeToInstant } from "./prayerCore.js";
 
 export const JAMAAT_KEYS = [...PRAYERS, "jumuah"];
-export const JAMAAT_RESPONSES = ["going", "later", "prayed"];
+export const JAMAAT_RESPONSES = ["going", "later", "prayed", "preparing"];
 export const JAMAAT_LEADS = [15, 30, 45, 60];
 export const JAMAAT_REPEATS = [5, 10];
 /** Tracker status written for each response (null = tracker untouched). */
-export const RESPONSE_TRACKER_STATUS = { going: "jamaat", prayed: "on_time", later: null };
+export const RESPONSE_TRACKER_STATUS = { going: "jamaat", prayed: "on_time", later: null, preparing: null };
+/** Longest stretch of "from the start of the waqt" reminders before a jamaat. */
+export const MAX_WAQT_WINDOW_MINUTES = 120;
 
 const SPEC_RE = /^(?:([01]?\d|2[0-3]):([0-5]\d)|\+(\d{1,3}))$/;
 
@@ -60,6 +62,42 @@ export function reminderOffsets(lead = 30, repeat = 5) {
   for (let m = l; m >= 0; m -= r) out.push(m);
   if (out[out.length - 1] !== 0) out.push(0);
   return out;
+}
+
+/**
+ * Minutes before jamaat at which reminders fire when they start with the waqt:
+ * the first one right at the waqt (the adhan), then every `repeat` minutes,
+ * and a last one when the jamaat starts. Example: waqt 13:07, jamaat 13:30,
+ * repeat 5 -> [23, 18, 13, 8, 3, 0].
+ * @param {Date|null} waqt @param {Date} jamaatAt @param {number} repeat
+ */
+export function waqtReminderOffsets(waqt, jamaatAt, repeat = 5) {
+  const r = JAMAAT_REPEATS.includes(Number(repeat)) ? Number(repeat) : 5;
+  if (!waqt || !jamaatAt) return [0];
+  let span = Math.floor((jamaatAt.getTime() - waqt.getTime()) / 60000);
+  if (span <= 0) return [0];
+  span = Math.min(span, MAX_WAQT_WINDOW_MINUTES);
+  const out = [];
+  for (let m = span; m > 0; m -= r) out.push(m);
+  out.push(0);
+  return out;
+}
+
+/**
+ * The mosque as it stands on one date: the admin's date-wise jamaat calendar
+ * (rows of { mosque_id, jamaat_date, jamaat_times }) wins over its usual times.
+ */
+export function mosqueForDate(mosque, calendar = [], date) {
+  if (!mosque) return null;
+  const row = (calendar || []).find((c) => c.mosque_id === mosque.id && String(c.jamaat_date).slice(0, 10) === date);
+  if (!row) return mosque;
+  const day = Object.fromEntries(Object.entries(row.jamaat_times || {}).filter(([, v]) => isValidJamaatSpec(v)).map(([k, v]) => [k, String(v).trim()]));
+  return { ...mosque, jamaat_times: { ...(mosque.jamaat_times || {}), ...day }, calendar_note: row.note || null };
+}
+
+/** The user's mosque, else the admin's default mosque. */
+export function pickMosque(jamaat, mosques = []) {
+  return (mosques || []).find((m) => m.id === jamaat?.mosque_id) || (mosques || []).find((m) => m.is_default) || null;
 }
 
 /** The exact string a response link signs. */
