@@ -21,6 +21,14 @@ const Navbar = () => {
       </li>
       <li>
         <NavLink
+          to="/namaz"
+          className={({ isActive }) => (isActive ? activeStyle : "")}
+        >
+          {settings.navNamazText || "নামাজ পোর্টাল"}
+        </NavLink>
+      </li>
+      <li>
+        <NavLink
           to="/campaigns"
           className={({ isActive }) => (isActive ? activeStyle : "")}
         >

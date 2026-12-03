@@ -1,0 +1,506 @@
+/* eslint-disable react/prop-types */
+import { useCallback, useEffect, useState } from "react";
+import { NavLink, Route, Routes } from "react-router-dom";
+import toast from "react-hot-toast";
+import { useNamaz } from "../context/NamazContext";
+import { Button, Card, Field, Notice, SectionTitle, Toggle, inputCls } from "../components/ui";
+
+const useL = () => { const { lang } = useNamaz(); return (bn, en) => (lang === "bn" ? bn : en); };
+const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
+
+function useRows(table, query = (q) => q, deps = []) {
+  const { supabase } = useNamaz();
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await query(supabase.from(table).select("*"));
+    if (error) toast.error(error.message); else setRows(data || []);
+    setLoading(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase, table, ...deps]);
+  useEffect(() => { load(); }, [load]);
+  return [rows, load, loading];
+}
+
+function usePlatform() {
+  const { supabase, isSuperAdmin } = useNamaz();
+  const [settings, setSettings] = useState({});
+  const load = useCallback(async () => {
+    const { data } = await supabase.from("platform_settings").select("*");
+    setSettings(Object.fromEntries((data || []).map((r) => [r.key, r.value])));
+  }, [supabase]);
+  useEffect(() => { load(); }, [load]);
+  const save = async (key, value, isPublic) => {
+    if (!isSuperAdmin) { toast.error("Super admin only"); return false; }
+    const row = { key, value };
+    if (isPublic !== undefined) row.is_public = isPublic;
+    const { error } = await supabase.from("platform_settings").upsert(row, { onConflict: "key" });
+    if (error) { toast.error(error.message); return false; }
+    toast.success("✓"); load(); return true;
+  };
+  return [settings, save, load];
+}
+
+const Stat = ({ label, value, tone = "" }) => (
+  <Card className="!p-4"><p className="text-xs text-gray-500 dark:text-slate-400">{label}</p><p className={`text-2xl font-bold ${tone}`}>{value ?? "—"}</p></Card>
+);
+
+// ---------------------------------------------------------------- Overview
+function Overview() {
+  const { supabase } = useNamaz();
+  const L = useL();
+  const [o, setO] = useState(null);
+  const [health, setHealth] = useState([]);
+  useEffect(() => {
+    supabase.rpc("admin_platform_overview").then(({ data, error }) => (error ? toast.error(error.message) : setO(data)));
+    supabase.from("system_health_logs").select("*").order("created_at", { ascending: false }).limit(15).then(({ data }) => setHealth(data || []));
+  }, [supabase]);
+  const stale = (ts, min) => !ts || Date.now() - new Date(ts).getTime() > min * 60000;
+  return (
+    <>
+      {o?.notifications_paused && <Notice tone="gold">⏸ {L("সব নোটিফিকেশন বন্ধ রাখা আছে", "All notifications are paused")}</Notice>}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label={L("মোট ব্যবহারকারী", "Users")} value={o?.users} />
+        <Stat label={L("৭ দিনে সক্রিয়", "Active (7d)")} value={o?.active_users_7d} />
+        <Stat label={L("অ্যাডমিন", "Admins")} value={o?.admins} />
+        <Stat label={L("৭ দিনে ট্র্যাক করা নামাজ", "Prayers tracked (7d)")} value={o?.tracked_prayers_7d} />
+        <Stat label={L("ইমেইল সাবস্ক্রাইবার", "Email subscribers")} value={o?.email_subscribers} />
+        <Stat label={L("পুশ সাবস্ক্রাইবার / ডিভাইস", "Push users / devices")} value={o ? `${o.push_subscribers} / ${o.push_devices}` : null} />
+        <Stat label={L("২৪ ঘণ্টায় পাঠানো", "Sent (24h)")} value={o?.sent_24h} tone="text-green-600" />
+        <Stat label={L("২৪ ঘণ্টায় ব্যর্থ", "Failed (24h)")} value={o?.failed_24h} tone={o?.failed_24h ? "text-red-600" : ""} />
+        <Stat label={L("অপেক্ষমাণ জব", "Queued jobs")} value={o?.jobs_pending} />
+        <Stat label={L("ব্যর্থ জব", "Failed jobs")} value={o?.jobs_failed} tone={o?.jobs_failed ? "text-red-600" : ""} />
+      </div>
+      <Card>
+        <SectionTitle>{L("সিস্টেম অবস্থা", "System health")}</SectionTitle>
+        <div className="mb-3 grid gap-2 text-sm sm:grid-cols-2">
+          <p>Scheduler: <strong className={stale(o?.last_scheduler_run, 25) ? "text-red-600" : "text-green-600"}>{fmt(o?.last_scheduler_run)}</strong></p>
+          <p>Dispatcher: <strong className={stale(o?.last_dispatcher_run, 5) ? "text-amber-600" : "text-green-600"}>{fmt(o?.last_dispatcher_run)}</strong></p>
+        </div>
+        <p className="mb-2 text-xs text-gray-500">{L("Scheduler ২৫ মিনিটের বেশি না চললে Cron/Vault সেটআপ পরীক্ষা করুন। Dispatcher শুধু কাজ থাকলে লগ লেখে।", "If the scheduler has not run for 25+ minutes, check the Cron/Vault setup. The dispatcher only logs when it had work.")}</p>
+        <ul className="divide-y divide-gray-100 text-sm dark:divide-slate-700">
+          {health.map((h) => (
+            <li key={h.id} className="flex flex-wrap gap-2 py-1.5">
+              <span className={`rounded px-1.5 text-xs ${h.status === "ok" ? "bg-green-100 text-green-700" : h.status === "warning" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}>{h.status}</span>
+              <span className="font-medium">{h.component}</span><span className="text-gray-600 dark:text-slate-300">{h.message}</span>
+              <span className="ms-auto text-xs text-gray-400">{fmt(h.created_at)}</span>
+            </li>
+          ))}
+          {!health.length && <li className="py-2 text-gray-500">—</li>}
+        </ul>
+      </Card>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Users & admins
+function Users() {
+  const { supabase, isSuperAdmin, user: me } = useNamaz();
+  const L = useL();
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState([]);
+  const [page, setPage] = useState(0);
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc("admin_list_users", { _search: q || null, _limit: 50, _offset: page * 50 });
+    if (error) toast.error(error.message); else setRows(data || []);
+  }, [supabase, q, page]);
+  useEffect(() => { load(); }, [load]);
+  const call = async (fn, args) => { const { error } = await supabase.rpc(fn, args); if (error) toast.error(error.message); else { toast.success("✓"); load(); } };
+  return (
+    <Card>
+      <SectionTitle right={<form onSubmit={(e) => { e.preventDefault(); setPage(0); load(); }} className="flex gap-2"><input className={inputCls} placeholder={L("ইমেইল বা নাম", "Email or name")} value={q} onChange={(e) => setQ(e.target.value)} /><Button variant="outline">{L("খুঁজুন", "Search")}</Button></form>}>
+        {L("ব্যবহারকারী ও অ্যাডমিন", "Users & admins")}
+      </SectionTitle>
+      {!isSuperAdmin && <div className="mb-3"><Notice tone="blue">{L("শুধু সুপার অ্যাডমিন অ্যাডমিন নিয়োগ বা বাতিল করতে পারেন।", "Only the super admin can grant or revoke admins.")}</Notice></div>}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[820px] text-sm">
+          <thead><tr className="text-start text-gray-500"><th className="p-2 text-start">User</th><th className="p-2 text-start">Roles</th><th className="p-2 text-start">Channels</th><th className="p-2 text-start">{L("শেষ দেখা", "Last seen")}</th><th className="p-2 text-start">Actions</th></tr></thead>
+          <tbody>
+            {rows.map((u) => {
+              const isSuper = u.roles?.includes("super_admin"); const isAdm = u.roles?.includes("admin"); const self = u.id === me.id;
+              return (
+                <tr key={u.id} className={`border-t border-gray-100 dark:border-slate-700 ${!u.is_active ? "opacity-60" : ""}`}>
+                  <td className="p-2"><p className="font-medium">{u.full_name || "—"}</p><p className="text-xs text-gray-500">{u.email}</p></td>
+                  <td className="p-2">{(u.roles || []).map((r) => <span key={r} className={`me-1 rounded-full px-2 py-0.5 text-xs ${r === "super_admin" ? "bg-[#C9A227] text-white" : r === "admin" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"}`}>{r}</span>)}</td>
+                  <td className="p-2 text-xs">{[u.in_app_enabled && "in-app", u.email_enabled && "email", u.push_enabled && `push(${u.push_devices})`].filter(Boolean).join(", ") || "—"}{u.admin_paused && <span className="ms-1 text-amber-600">⏸</span>}</td>
+                  <td className="p-2 text-xs">{fmt(u.last_seen_at)}</td>
+                  <td className="p-2">
+                    {!isSuper && !self && (
+                      <div className="flex flex-wrap gap-1">
+                        {isSuperAdmin && <Button variant="outline" className="!min-h-0 !py-1 text-xs" onClick={() => call("admin_set_role", { _target: u.id, _role: "admin", _grant: !isAdm })}>{isAdm ? L("অ্যাডমিন বাতিল", "Revoke admin") : L("অ্যাডমিন করুন", "Make admin")}</Button>}
+                        <Button variant="outline" className="!min-h-0 !py-1 text-xs" onClick={() => call("admin_set_user_notification_pause", { _target: u.id, _paused: !u.admin_paused })}>{u.admin_paused ? L("রিমাইন্ডার চালু", "Resume reminders") : L("রিমাইন্ডার থামান", "Pause reminders")}</Button>
+                        {(!isAdm || isSuperAdmin) && <Button variant={u.is_active ? "danger" : "outline"} className="!min-h-0 !py-1 text-xs" onClick={() => call("admin_set_user_active", { _target: u.id, _active: !u.is_active })}>{u.is_active ? L("নিষ্ক্রিয়", "Deactivate") : L("সক্রিয়", "Activate")}</Button>}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 flex gap-2"><Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>‹</Button><Button variant="outline" disabled={rows.length < 50} onClick={() => setPage(page + 1)}>›</Button></div>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- Prayer: methods, defaults, overrides
+function Prayer() {
+  const { supabase, isSuperAdmin } = useNamaz();
+  const L = useL();
+  const [methods, reloadMethods] = useRows("prayer_calculation_methods", (q) => q.order("sort_order"));
+  const [overrides, reloadOverrides] = useRows("prayer_time_overrides", (q) => q.order("start_date", { ascending: false }));
+  const [settings, saveSetting] = usePlatform();
+  const [calc, setCalc] = useState(null);
+  const [loc, setLoc] = useState(null);
+  const [ov, setOv] = useState({ location_key: "", prayer: "dhuhr", start_date: "", end_date: "", offset_minutes: "", fixed_time: "", note: "" });
+  useEffect(() => { setCalc(settings.default_calculation || null); setLoc(settings.default_location || null); }, [settings]);
+
+  const updMethod = async (m, patch) => {
+    const { error } = await supabase.from("prayer_calculation_methods").update(patch).eq("id", m.id);
+    if (error) toast.error(error.message); else reloadMethods();
+  };
+  const addOverride = async (e) => {
+    e.preventDefault();
+    if (!ov.offset_minutes && !ov.fixed_time) return toast.error(L("অফসেট বা নির্দিষ্ট সময় দিন", "Give an offset or a fixed time"));
+    const row = { ...ov, location_key: ov.location_key || null, offset_minutes: ov.offset_minutes ? Number(ov.offset_minutes) : null, fixed_time: ov.fixed_time || null };
+    const { error } = await supabase.from("prayer_time_overrides").insert(row);
+    if (error) toast.error(error.message); else { toast.success("✓"); reloadOverrides(); }
+  };
+  return (
+    <>
+      <Card>
+        <SectionTitle>{L("হিসাব পদ্ধতি", "Calculation methods")}</SectionTitle>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[620px] text-sm">
+            <thead><tr className="text-gray-500"><th className="p-2 text-start">Code</th><th className="p-2 text-start">Name</th><th className="p-2">Fajr°</th><th className="p-2">Isha°</th><th className="p-2">{L("সক্রিয়", "Active")}</th></tr></thead>
+            <tbody>{methods.map((m) => (
+              <tr key={m.id} className="border-t border-gray-100 dark:border-slate-700">
+                <td className="p-2 font-mono text-xs">{m.code}</td><td className="p-2">{m.name_bn}<br /><span className="text-xs text-gray-500">{m.name_en}</span></td>
+                <td className="p-2 text-center">{m.fajr_angle ?? "—"}</td><td className="p-2 text-center">{m.isha_angle ?? (m.isha_interval_minutes ? `+${m.isha_interval_minutes}m` : "—")}</td>
+                <td className="p-2 text-center"><input type="checkbox" className="toggle toggle-primary toggle-sm" checked={m.is_active} onChange={(e) => updMethod(m, { is_active: e.target.checked })} /></td>
+              </tr>))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-gray-500">{L("কোণগুলো adhan লাইব্রেরির স্ট্যান্ডার্ড মান; এখানে তথ্য হিসেবে দেখানো।", "Angles are the adhan library's standard values, shown for reference.")}</p>
+      </Card>
+
+      {calc && (
+        <Card>
+          <SectionTitle>{L("প্ল্যাটফর্মের ডিফল্ট হিসাব ও লোকেশন", "Platform defaults")}</SectionTitle>
+          {!isSuperAdmin && <div className="mb-3"><Notice tone="blue">{L("শুধু সুপার অ্যাডমিন বদলাতে পারেন।", "Super admin only.")}</Notice></div>}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label={L("পদ্ধতি", "Method")}><select className={inputCls} value={calc.method_code} onChange={(e) => setCalc({ ...calc, method_code: e.target.value })}>{methods.filter((m) => m.is_active).map((m) => <option key={m.code} value={m.code}>{m.name_en}</option>)}</select></Field>
+            <Field label="Asr"><select className={inputCls} value={calc.madhab} onChange={(e) => setCalc({ ...calc, madhab: e.target.value })}><option value="hanafi">Hanafi</option><option value="shafi">Shafi</option></select></Field>
+            <Field label="High latitude"><select className={inputCls} value={calc.high_latitude_rule} onChange={(e) => setCalc({ ...calc, high_latitude_rule: e.target.value })}><option value="middle_of_the_night">Middle of the night</option><option value="seventh_of_the_night">Seventh of the night</option><option value="twilight_angle">Twilight angle</option></select></Field>
+          </div>
+          {loc && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-4">
+              <Field label={L("নাম", "Label")}><input className={inputCls} value={loc.label} onChange={(e) => setLoc({ ...loc, label: e.target.value })} /></Field>
+              <Field label="Latitude"><input type="number" step="0.0001" className={inputCls} value={loc.latitude} onChange={(e) => setLoc({ ...loc, latitude: Number(e.target.value) })} /></Field>
+              <Field label="Longitude"><input type="number" step="0.0001" className={inputCls} value={loc.longitude} onChange={(e) => setLoc({ ...loc, longitude: Number(e.target.value) })} /></Field>
+              <Field label="Timezone"><input className={inputCls} value={loc.timezone} onChange={(e) => setLoc({ ...loc, timezone: e.target.value })} /></Field>
+            </div>
+          )}
+          <Button className="mt-3" disabled={!isSuperAdmin} onClick={async () => { await saveSetting("default_calculation", calc); if (loc) await saveSetting("default_location", loc); }}>{L("সংরক্ষণ", "Save")}</Button>
+        </Card>
+      )}
+
+      <Card>
+        <SectionTitle>{L("নামাজের সময় ওভাররাইড", "Prayer time overrides")}</SectionTitle>
+        <p className="mb-3 text-xs text-gray-500">{L("যেমন: স্থানীয় জামাতের সময়, বা কয়েক মিনিট সতর্কতামূলক সমন্বয়। লোকেশন কী খালি রাখলে সব লোকেশনে প্রযোজ্য। উদাহরণ: BD-dhaka", "E.g. local jamaat time or a precautionary shift. Empty location key = all locations. Example key: BD-dhaka")}</p>
+        <form onSubmit={addOverride} className="grid gap-2 sm:grid-cols-4">
+          <input className={inputCls} placeholder="location key (BD-dhaka)" value={ov.location_key} onChange={(e) => setOv({ ...ov, location_key: e.target.value })} />
+          <select className={inputCls} value={ov.prayer} onChange={(e) => setOv({ ...ov, prayer: e.target.value })}>{["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"].map((p) => <option key={p}>{p}</option>)}</select>
+          <input type="date" required className={inputCls} value={ov.start_date} onChange={(e) => setOv({ ...ov, start_date: e.target.value })} />
+          <input type="date" required className={inputCls} value={ov.end_date} onChange={(e) => setOv({ ...ov, end_date: e.target.value })} />
+          <input type="number" className={inputCls} placeholder={L("অফসেট মিনিট (+/-)", "offset minutes (+/-)")} value={ov.offset_minutes} onChange={(e) => setOv({ ...ov, offset_minutes: e.target.value })} />
+          <input type="time" className={inputCls} value={ov.fixed_time} onChange={(e) => setOv({ ...ov, fixed_time: e.target.value })} />
+          <input className={inputCls} placeholder={L("নোট", "note")} value={ov.note} onChange={(e) => setOv({ ...ov, note: e.target.value })} />
+          <Button type="submit">{L("যোগ করুন", "Add")}</Button>
+        </form>
+        <ul className="mt-3 divide-y divide-gray-100 text-sm dark:divide-slate-700">
+          {overrides.map((o) => (
+            <li key={o.id} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="font-mono text-xs">{o.location_key || "*"}</span><strong>{o.prayer}</strong>
+              <span>{o.start_date} → {o.end_date}</span><span>{o.fixed_time ? `@ ${o.fixed_time.slice(0, 5)}` : `${o.offset_minutes > 0 ? "+" : ""}${o.offset_minutes} min`}</span>
+              <span className="text-gray-500">{o.note}</span>
+              <span className="ms-auto flex gap-1">
+                <input type="checkbox" className="toggle toggle-primary toggle-sm" checked={o.is_active} onChange={async (e) => { await supabase.from("prayer_time_overrides").update({ is_active: e.target.checked }).eq("id", o.id); reloadOverrides(); }} />
+                <Button variant="ghost" className="!min-h-0 text-red-600" onClick={async () => { await supabase.from("prayer_time_overrides").delete().eq("id", o.id); reloadOverrides(); }}>✕</Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Notifications: switches, queue, logs
+function NotificationsAdmin() {
+  const { supabase, isSuperAdmin } = useNamaz();
+  const L = useL();
+  const [settings, saveSetting] = usePlatform();
+  const [status, setStatus] = useState("failed");
+  const [jobs, reloadJobs] = useRows("notification_jobs", (q) => (status === "all" ? q : q.eq("status", status)).order("scheduled_at", { ascending: false }).limit(100), [status]);
+  const [logs] = useRows("notification_logs", (q) => q.order("created_at", { ascending: false }).limit(50));
+  const g = settings.notifications_global || {};
+  const sched = settings.scheduler || {};
+  const setG = (patch) => saveSetting("notifications_global", { ...g, ...patch }, true);
+  const act = async (fn, id) => { const { error } = await supabase.rpc(fn, { _job: id }); if (error) toast.error(error.message); else reloadJobs(); };
+  return (
+    <>
+      <Card>
+        <SectionTitle>{L("নোটিফিকেশন নিয়ন্ত্রণ", "Notification controls")}</SectionTitle>
+        {!isSuperAdmin && <div className="mb-2"><Notice tone="blue">{L("শুধু সুপার অ্যাডমিন বদলাতে পারেন।", "Super admin only.")}</Notice></div>}
+        <div className="divide-y divide-gray-100 dark:divide-slate-700">
+          <Toggle label={L("সব নোটিফিকেশন সাময়িক বন্ধ", "Pause ALL notifications")} checked={g.paused} disabled={!isSuperAdmin} onChange={(v) => setG({ paused: v })} />
+          <Toggle label="In-app" checked={g.in_app !== false} disabled={!isSuperAdmin} onChange={(v) => setG({ in_app: v })} />
+          <Toggle label="Email (Resend)" checked={g.email !== false} disabled={!isSuperAdmin} onChange={(v) => setG({ email: v })} />
+          <Toggle label="Web Push" checked={g.push !== false} disabled={!isSuperAdmin} onChange={(v) => setG({ push: v })} />
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <Field label={L("আগাম পরিকল্পনা (ঘণ্টা)", "Lookahead (hours)")}><input type="number" min="1" max="24" className={inputCls} defaultValue={sched.lookahead_hours ?? 6} disabled={!isSuperAdmin} onBlur={(e) => saveSetting("scheduler", { ...sched, lookahead_hours: Number(e.target.value) })} /></Field>
+        </div>
+      </Card>
+      <Card>
+        <SectionTitle right={<select className="select select-bordered select-sm dark:bg-slate-900" value={status} onChange={(e) => setStatus(e.target.value)}>{["failed", "pending", "retry", "processing", "sent", "skipped", "cancelled", "all"].map((s) => <option key={s}>{s}</option>)}</select>}>{L("নোটিফিকেশন কিউ", "Notification queue")}</SectionTitle>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-xs">
+            <thead><tr className="text-gray-500"><th className="p-2 text-start">Scheduled</th><th className="p-2 text-start">Kind</th><th className="p-2 text-start">Channel</th><th className="p-2 text-start">Status</th><th className="p-2 text-start">Attempts</th><th className="p-2 text-start">Error</th><th className="p-2" /></tr></thead>
+            <tbody>{jobs.map((j) => (
+              <tr key={j.id} className="border-t border-gray-100 dark:border-slate-700">
+                <td className="p-2">{fmt(j.scheduled_at)}</td><td className="p-2">{j.kind}{j.payload?.prayer ? ` · ${j.payload.prayer}` : ""}</td><td className="p-2">{j.channel}</td>
+                <td className="p-2">{j.status}</td><td className="p-2">{j.attempts}/{j.max_attempts}</td><td className="max-w-[220px] truncate p-2 text-red-600" title={j.last_error || ""}>{j.last_error}</td>
+                <td className="p-2 whitespace-nowrap">
+                  {["failed", "cancelled"].includes(j.status) && <Button variant="ghost" className="!min-h-0 !py-0 text-xs" onClick={() => act("admin_retry_job", j.id)}>Retry</Button>}
+                  {["pending", "retry", "failed"].includes(j.status) && <Button variant="ghost" className="!min-h-0 !py-0 text-xs text-red-600" onClick={() => act("admin_cancel_job", j.id)}>Cancel</Button>}
+                </td>
+              </tr>))}
+            </tbody>
+          </table>
+          {!jobs.length && <p className="p-2 text-sm text-gray-500">—</p>}
+        </div>
+      </Card>
+      <Card>
+        <SectionTitle>{L("ডেলিভারি লগ", "Delivery logs")}</SectionTitle>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-xs">
+            <thead><tr className="text-gray-500"><th className="p-2 text-start">Time</th><th className="p-2 text-start">Channel</th><th className="p-2 text-start">Provider</th><th className="p-2 text-start">Status</th><th className="p-2 text-start">Detail</th></tr></thead>
+            <tbody>{logs.map((l) => (
+              <tr key={l.id} className="border-t border-gray-100 dark:border-slate-700">
+                <td className="p-2">{fmt(l.created_at)}</td><td className="p-2">{l.channel}</td><td className="p-2">{l.provider || "—"}{l.provider_status ? ` (${l.provider_status})` : ""}</td>
+                <td className={`p-2 ${l.status === "sent" ? "text-green-600" : l.status === "failed" ? "text-red-600" : "text-gray-500"}`}>{l.status}</td>
+                <td className="max-w-[260px] truncate p-2" title={l.error || l.provider_message_id || ""}>{l.error || l.provider_message_id || ""}</td>
+              </tr>))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Templates
+function Templates() {
+  const { supabase } = useNamaz();
+  const L = useL();
+  const [kind, setKind] = useState("notification_templates");
+  const [rows, reload] = useRows(kind, (q) => q.order("template_key").order("language"), [kind]);
+  const [edit, setEdit] = useState(null);
+  const save = async () => {
+    const { id, ...rest } = edit;
+    const patch = kind === "notification_templates" ? { title: rest.title, body: rest.body, is_active: rest.is_active } : { subject: rest.subject, html_body: rest.html_body, text_body: rest.text_body, is_active: rest.is_active };
+    const { error } = await supabase.from(kind).update(patch).eq("id", id);
+    if (error) toast.error(error.message); else { toast.success("✓"); setEdit(null); reload(); }
+  };
+  return (
+    <Card>
+      <SectionTitle right={<select className="select select-bordered select-sm dark:bg-slate-900" value={kind} onChange={(e) => { setKind(e.target.value); setEdit(null); }}><option value="notification_templates">Push / in-app</option><option value="email_templates">Email</option></select>}>{L("টেমপ্লেট", "Templates")}</SectionTitle>
+      <p className="mb-3 text-xs text-gray-500">{L("ভেরিয়েবল", "Variables")}: {"{{prayer}} {{time}} {{minutes}} {{location}} {{title}} {{body}} {{manage_url}}"}</p>
+      <ul className="divide-y divide-gray-100 dark:divide-slate-700">
+        {rows.map((r) => (
+          <li key={r.id} className="py-2">
+            {edit?.id === r.id ? (
+              <div className="space-y-2">
+                {kind === "notification_templates" ? (<>
+                  <input className={inputCls} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
+                  <textarea className={inputCls} rows={2} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
+                </>) : (<>
+                  <input className={inputCls} value={edit.subject} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} />
+                  <textarea className={`${inputCls} font-mono text-xs`} rows={6} value={edit.html_body} onChange={(e) => setEdit({ ...edit, html_body: e.target.value })} />
+                  <textarea className={inputCls} rows={2} value={edit.text_body || ""} onChange={(e) => setEdit({ ...edit, text_body: e.target.value })} />
+                </>)}
+                <div className="flex gap-2"><Button onClick={save}>{L("সংরক্ষণ", "Save")}</Button><Button variant="outline" onClick={() => setEdit(null)}>{L("বাতিল", "Cancel")}</Button></div>
+              </div>
+            ) : (
+              <div className="flex items-start justify-between gap-2 text-sm">
+                <div><span className="font-mono text-xs">{r.template_key}</span> <span className="rounded bg-gray-100 px-1 text-xs dark:bg-slate-700">{r.language}</span>
+                  <p className="font-medium">{r.title || r.subject}</p><p className="text-xs text-gray-500">{r.body || r.text_body}</p></div>
+                <Button variant="ghost" onClick={() => setEdit(r)}>{L("সম্পাদনা", "Edit")}</Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- Announcements + Ramadan
+function Announcements() {
+  const { supabase } = useNamaz();
+  const L = useL();
+  const [rows, reload] = useRows("announcements", (q) => q.order("created_at", { ascending: false }));
+  const blank = { title_bn: "", title_en: "", body_bn: "", body_en: "", link: "", is_published: false, notify_users: false, ends_at: "" };
+  const [f, setF] = useState(blank);
+  const submit = async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.from("announcements").insert({ ...f, ends_at: f.ends_at || null, link: f.link || null, title_en: f.title_en || null, body_en: f.body_en || null });
+    if (error) toast.error(error.message); else { toast.success("✓"); setF(blank); reload(); }
+  };
+  const upd = async (id, patch) => { const { error } = await supabase.from("announcements").update(patch).eq("id", id); if (error) toast.error(error.message); else reload(); };
+  return (
+    <Card>
+      <SectionTitle>{L("ঘোষণা", "Announcements")}</SectionTitle>
+      <form onSubmit={submit} className="grid gap-2 sm:grid-cols-2">
+        <input required className={inputCls} placeholder="শিরোনাম (বাংলা)" value={f.title_bn} onChange={(e) => setF({ ...f, title_bn: e.target.value })} />
+        <input className={inputCls} placeholder="Title (English)" value={f.title_en} onChange={(e) => setF({ ...f, title_en: e.target.value })} />
+        <textarea required className={inputCls} rows={3} placeholder="বিস্তারিত (বাংলা)" value={f.body_bn} onChange={(e) => setF({ ...f, body_bn: e.target.value })} />
+        <textarea className={inputCls} rows={3} placeholder="Body (English)" value={f.body_en} onChange={(e) => setF({ ...f, body_en: e.target.value })} />
+        <input className={inputCls} placeholder="Link (optional)" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
+        <Field label={L("শেষ হবে (ঐচ্ছিক)", "Ends at (optional)")}><input type="datetime-local" className={inputCls} value={f.ends_at} onChange={(e) => setF({ ...f, ends_at: e.target.value })} /></Field>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="checkbox checkbox-sm" checked={f.is_published} onChange={(e) => setF({ ...f, is_published: e.target.checked })} />{L("প্রকাশ করুন", "Publish")}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="checkbox checkbox-sm" checked={f.notify_users} onChange={(e) => setF({ ...f, notify_users: e.target.checked })} />{L("সম্মতি দেওয়া ব্যবহারকারীদের নোটিফিকেশন পাঠান", "Notify opted-in users")}</label>
+        <Button type="submit" className="sm:col-span-2">{L("যোগ করুন", "Add")}</Button>
+      </form>
+      <ul className="mt-4 divide-y divide-gray-100 text-sm dark:divide-slate-700">
+        {rows.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
+            <div className="flex-1"><p className="font-medium">{a.title_bn}</p><p className="text-xs text-gray-500">{fmt(a.starts_at)} {a.notified_at && `· ${L("পাঠানো", "notified")} ${fmt(a.notified_at)}`}</p></div>
+            <label className="flex items-center gap-1 text-xs"><input type="checkbox" className="toggle toggle-primary toggle-xs" checked={a.is_published} onChange={(e) => upd(a.id, { is_published: e.target.checked })} />{L("প্রকাশিত", "Published")}</label>
+            <Button variant="ghost" className="!min-h-0 text-red-600" onClick={async () => { await supabase.from("announcements").delete().eq("id", a.id); reload(); }}>✕</Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function Ramadan() {
+  const { isSuperAdmin } = useNamaz();
+  const L = useL();
+  const [settings, saveSetting] = usePlatform();
+  const [r, setR] = useState(null);
+  useEffect(() => setR(settings.ramadan || { enabled: false, start_date: null, end_date: null }), [settings]);
+  if (!r) return null;
+  return (
+    <Card>
+      <SectionTitle>{L("রমজান সেটিংস", "Ramadan settings")}</SectionTitle>
+      <p className="mb-3 text-xs text-gray-500">{L("চাঁদ দেখার উপর নির্ভর করে তারিখ ঠিক করুন। এই সময়ে সাহরি/ইফতার রিমাইন্ডার চালু থাকে (যারা চালু করেছেন)।", "Set the dates by local moon sighting. Sehri/Iftar reminders run in this window for users who enabled them.")}</p>
+      <Toggle label={L("রমজান মোড চালু", "Ramadan mode enabled")} checked={r.enabled} onChange={(v) => setR({ ...r, enabled: v })} disabled={!isSuperAdmin} />
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        <Field label={L("শুরু", "Start")}><input type="date" className={inputCls} value={r.start_date || ""} onChange={(e) => setR({ ...r, start_date: e.target.value || null })} disabled={!isSuperAdmin} /></Field>
+        <Field label={L("শেষ", "End")}><input type="date" className={inputCls} value={r.end_date || ""} onChange={(e) => setR({ ...r, end_date: e.target.value || null })} disabled={!isSuperAdmin} /></Field>
+      </div>
+      <Button className="mt-3" disabled={!isSuperAdmin} onClick={() => { if (r.enabled && (!r.start_date || !r.end_date || r.end_date < r.start_date)) return toast.error(L("সঠিক তারিখ দিন", "Enter a valid date range")); saveSetting("ramadan", r, true); }}>{L("সংরক্ষণ", "Save")}</Button>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- Platform: branding, security, backup, audit
+function Platform() {
+  const { supabase, isSuperAdmin } = useNamaz();
+  const L = useL();
+  const [settings, saveSetting] = usePlatform();
+  const [b, setB] = useState(null);
+  const [sec, setSec] = useState(null);
+  const [audit, setAudit] = useState([]);
+  useEffect(() => { setB(settings.branding || {}); setSec(settings.security || {}); }, [settings]);
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    supabase.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(100).then(({ data }) => setAudit(data || []));
+  }, [supabase, isSuperAdmin]);
+  if (!b || !sec) return null;
+  return (
+    <>
+      <Card>
+        <SectionTitle>{L("ব্র্যান্ডিং", "Branding")}</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {["bn", "en", "ar"].map((l) => <Field key={l} label={`Portal name (${l})`}><input className={inputCls} disabled={!isSuperAdmin} value={b[`portal_name_${l}`] || ""} onChange={(e) => setB({ ...b, [`portal_name_${l}`]: e.target.value })} /></Field>)}
+        </div>
+        <Button className="mt-3" disabled={!isSuperAdmin} onClick={() => saveSetting("branding", b, true)}>{L("সংরক্ষণ", "Save")}</Button>
+        <p className="mt-2 text-xs text-gray-500">{L("সাইটের লোগো ও রঙ পুরনো অ্যাডমিন প্যানেল (/admin) থেকেই নিয়ন্ত্রিত হয়।", "The site logo and colours stay managed in the existing admin panel (/admin).")}</p>
+      </Card>
+      <Card>
+        <SectionTitle>{L("নিরাপত্তা ও ব্যাকআপ", "Security & backup")}</SectionTitle>
+        <ul className="list-disc space-y-1 ps-5 text-sm text-gray-700 dark:text-slate-300">
+          <li>{L("সব টেবিলে Row Level Security চালু; প্রত্যেক ব্যবহারকারী শুধু নিজের তথ্য দেখতে পান।", "Row Level Security is on for every portal table; users only see their own data.")}</li>
+          <li>{L("ভূমিকা ডাটাবেসে রাখা; সুপার অ্যাডমিন একজনই, এবং কেউ নিজেকে পদোন্নতি দিতে পারেন না।", "Roles live in the database; there is one super admin and nobody can promote themselves.")}</li>
+          <li>{L("সাইন-আপ চালু/বন্ধ ও ইমেইল যাচাই Supabase Dashboard → Authentication থেকে কার্যকর হয়।", "Sign-up on/off and email confirmation are enforced in Supabase Dashboard → Authentication.")}</li>
+          <li>{L("ব্যাকআপ", "Backups")}: {settings.backup?.provider} — {settings.backup?.notes}</li>
+        </ul>
+        <div className="mt-3 divide-y divide-gray-100 dark:divide-slate-700">
+          <Toggle label={L("নতুন সাইন-আপ অনুমোদিত (রেকর্ড)", "Allow new sign-ups (record)")} disabled={!isSuperAdmin} checked={sec.allow_signups !== false} onChange={(v) => { const n = { ...sec, allow_signups: v }; setSec(n); saveSetting("security", n); }} />
+          <Toggle label={L("ইমেইল যাচাই বাধ্যতামূলক (রেকর্ড)", "Require email verification (record)")} disabled={!isSuperAdmin} checked={sec.require_email_verification !== false} onChange={(v) => { const n = { ...sec, require_email_verification: v }; setSec(n); saveSetting("security", n); }} />
+        </div>
+      </Card>
+      {isSuperAdmin && (
+        <Card>
+          <SectionTitle>{L("অ্যাডমিন অডিট লগ", "Admin audit log")}</SectionTitle>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-xs">
+              <thead><tr className="text-gray-500"><th className="p-2 text-start">Time</th><th className="p-2 text-start">Actor</th><th className="p-2 text-start">Action</th><th className="p-2 text-start">Target</th><th className="p-2 text-start">Details</th></tr></thead>
+              <tbody>{audit.map((a) => (
+                <tr key={a.id} className="border-t border-gray-100 dark:border-slate-700">
+                  <td className="p-2">{fmt(a.created_at)}</td><td className="p-2">{a.actor_email}</td><td className="p-2">{a.action}</td><td className="p-2">{a.target_table}{a.target_id ? ` · ${String(a.target_id).slice(0, 8)}` : ""}</td>
+                  <td className="max-w-[240px] truncate p-2" title={JSON.stringify(a.details)}>{a.details ? JSON.stringify(a.details) : ""}</td>
+                </tr>))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+const AdminDashboard = () => {
+  const { t, isSuperAdmin } = useNamaz();
+  const L = useL();
+  const tabs = [
+    ["", L("সারসংক্ষেপ", "Overview")], ["users", L("ব্যবহারকারী", "Users")], ["prayer", L("নামাজ ও হিসাব", "Prayer & calculation")],
+    ["notifications", L("নোটিফিকেশন ও শিডিউলার", "Notifications & scheduler")], ["templates", L("টেমপ্লেট", "Templates")],
+    ["announcements", L("ঘোষণা", "Announcements")], ["ramadan", L("রমজান", "Ramadan")], ["platform", L("প্ল্যাটফর্ম ও নিরাপত্তা", "Platform & security")],
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-bold">{t("navAdmin")} {isSuperAdmin ? <span className="ms-2 rounded-full bg-[#C9A227] px-2 py-0.5 text-xs text-white">super_admin</span> : <span className="ms-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-700">admin</span>}</h2>
+      </div>
+      <nav className="flex flex-wrap gap-1 border-b border-gray-200 pb-2 dark:border-slate-700">
+        {tabs.map(([to, label]) => (
+          <NavLink key={to} to={to ? `/namaz/admin/${to}` : "/namaz/admin"} end
+            className={({ isActive }) => `rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-[#C9A227] text-white" : "hover:bg-gray-100 dark:hover:bg-slate-800"}`}>{label}</NavLink>
+        ))}
+      </nav>
+      <div className="space-y-4">
+        <Routes>
+          <Route index element={<Overview />} />
+          <Route path="users" element={<Users />} />
+          <Route path="prayer" element={<Prayer />} />
+          <Route path="notifications" element={<NotificationsAdmin />} />
+          <Route path="templates" element={<Templates />} />
+          <Route path="announcements" element={<Announcements />} />
+          <Route path="ramadan" element={<Ramadan />} />
+          <Route path="platform" element={<Platform />} />
+        </Routes>
+      </div>
+    </div>
+  );
+};
+
+export default AdminDashboard;
