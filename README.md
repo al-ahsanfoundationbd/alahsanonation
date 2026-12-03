@@ -1,16 +1,27 @@
-# Al Ahsan Nation
+# আল-আহসান নামাজ পোর্টাল (Al-Ahsan Namaz Portal)
 
-Website of Al Ahsan Foundation Bangladesh: donation campaigns (bKash / Nagad / Rocket with TrxID), an admin panel for site content, and the **Al Ahsan Namaz Portal** under `/namaz`.
+একটি আধুনিক ও নির্ভরযোগ্য ডিজিটাল ইসলামিক প্ল্যাটফর্ম, যার মূল লক্ষ্য মুসলিমদের দৈনন্দিন ৫ ওয়াক্ত নামাজের সময়সূচি, কিবলা দিকদর্শন, নামাজ ট্র্যাকিং, ওয়াক্তের রিমাইন্ডার এবং ইসলামিক ক্যালেন্ডার সুবিধা প্রদান করা।
 
-* Stack: React + Vite + Tailwind/daisyUI, Supabase (Postgres, Auth, Edge Functions, Cron), Vercel.
-* Namaz Portal setup, database, environment, deployment and test report: [`docs/NAMAZ_PORTAL.md`](docs/NAMAZ_PORTAL.md).
+পূর্ববর্তী অনুদান ব্যবস্থা সম্পূর্ণরূপে অপসারণ করে প্ল্যাটফর্মটিকে একটি পূর্ণাঙ্গ নামাজ পোর্টাল হিসেবে রূপান্তর করা হয়েছে। আল আহসান ফাউন্ডেশনের মূল অফিসিয়াল সাইটের জন্য যুক্ত করা হয়েছে [https://alahsanfoundation.site](https://alahsanfoundation.site)।
 
-## Development
+* **স্ট্যাক:** React + Vite + Tailwind CSS / daisyUI, Supabase (PostgreSQL, Auth, Edge Functions, Cron), PWA (Service Worker + Web App Manifest), adhan লাইব্রেরি।
+* **নামাজ পোর্টাল বিস্তারিত ও আর্কিটেকচার:** [`docs/NAMAZ_PORTAL.md`](docs/NAMAZ_PORTAL.md)।
+
+## প্রধান সুবিধাসমূহ
+1. **আজকের নামাজের সময়সূচি (`/namaz`):** লাইভ ওয়াক্ত, কাউন্টডাউন, হিজরি তারিখ, সাহরি ও ইফতারের সময়।
+2. **মাসিক ক্যালেন্ডার (`/namaz/calendar`):** পুরো মাসের নামাজের সময়সূচি এবং প্রিন্ট উপযোগী ভিউ।
+3. **কিবলা কম্পাস (`/namaz/qibla`):** স্মার্টফোন ম্যাগনেটোমিটার সেন্সর অথবা ম্যাপের সাহায্যে সুনির্দিষ্ট কিবলার দিক ও দূরত্ব।
+4. **ব্যক্তিগত নামাজ ট্র্যাকার (`/namaz/tracker`):** ৫ ওয়াক্ত নামাজ আদায়ের ট্র্যাকিং, জামাত হিসাব ও সাপ্তাহিক পরিসংখ্যান।
+5. **রিমাইন্ডার ও নোটিফিকেশন (`/namaz/notifications`):** ব্রাউজার পুশ নোটিফিকেশন ও ইমেইল রিমাইন্ডার।
+6. **লোকেশন ও সেটিংস (`/namaz/settings`):** GPS অটো-ডিটেকশন, ম্যানুয়াল শহর নির্বাচন এবং হানাফি/শাফেয়ি পদ্ধতি।
+7. **ফাউন্ডেশন লিংক:** মূল মেনু ও ফুটারে সরাসরি `https://alahsanfoundation.site`-এ রিডাইরেক্ট।
+
+## ডেভেলপমেন্ট
 
 ```bash
 npm install
-cp .env.example .env   # fill in your own values; never commit secrets
+cp .env.example .env   # প্রয়োজনীয় কনফিগারেশন সেট করুন
 npm run dev
-npm run test           # unit tests
-npm run build
+npm run test           # স্বয়ংক্রিয় ইউনিট টেস্ট
+npm run build          # প্রোডাকশন বিল্ড
 ```

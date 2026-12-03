@@ -20,10 +20,10 @@ const Contact = () => {
       <Helmet><title>{contact.headerTitle || "যোগাযোগ"} - {settings.siteName}</title></Helmet>
 
       {/* Header Section */}
-      <header className="bg-primary text-white py-10 rounded-lg">
+      <header className="bg-primary text-white py-10 rounded-2xl shadow-sm">
         <div className="container mx-auto px-4 text-center">
-          <h1 className="text-4xl font-bold">{contact.headerTitle || "যোগাযোগ"}</h1>
-          <p className="mt-2 text-lg">
+          <h1 className="text-3xl md:text-4xl font-bold">{contact.headerTitle || "যোগাযোগ"}</h1>
+          <p className="mt-2 text-base md:text-lg text-blue-100">
             {contact.headerSubtitle || "আপনার প্রশ্ন বা মতামত জানাতে আমাদের সঙ্গে যোগাযোগ করুন।"}
           </p>
         </div>
@@ -103,7 +103,7 @@ const Contact = () => {
                   <IoCallOutline />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 font-medium">{contact.donationHelpLabel || "অনুদান ও হেল্পলাইন"}</p>
+                  <p className="text-xs text-gray-500 font-medium">{contact.helplineLabel || "হেল্পলাইন"}</p>
                   <p className="text-gray-800 font-semibold text-base">{contact.phone || "+৮৮০ ১৩১২৫১৫৬৪৩"}</p>
                 </div>
               </li>
@@ -112,7 +112,7 @@ const Contact = () => {
                   <MdOutlineMarkEmailUnread />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 font-medium">{contact.officialEmailLabel || "অফিসিয়াল ইমেইল"}</p>
+                  <p className="text-xs text-gray-500 font-medium">অফিসিয়াল ইমেইল</p>
                   <p className="text-gray-800 font-semibold text-base break-all">{contact.email || "alahsanfoundationbangladesh@gmail.com"}</p>
                 </div>
               </li>
@@ -121,37 +121,38 @@ const Contact = () => {
                   <IoLocationOutline />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 font-medium">{contact.addressLabel || "ঠিকানা"}</p>
+                  <p className="text-xs text-gray-500 font-medium">ঠিকানা</p>
                   <p className="text-gray-800 font-semibold text-base">{contact.address || "বাংলাদেশ"}</p>
                 </div>
               </li>
             </ul>
 
-            {(contact.bkashNumber || contact.nagadNumber || contact.rocketNumber) && (
-              <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                <p className="text-xs font-semibold text-gray-700 mb-2">{contact.mobileBankingTitle || "মোবাইল ব্যাংকিং অ্যাকাউন্ট নম্বর (ব্যক্তিগত):"}</p>
-                <div className="text-xs text-gray-600 space-y-1">
-                  {contact.bkashNumber && <p><span className="font-medium text-pink-600">{contact.bkashLabel || "বিকাশ:"}</span> {contact.bkashNumber}</p>}
-                  {contact.nagadNumber && <p><span className="font-medium text-orange-600">{contact.nagadLabel || "নগদ:"}</span> {contact.nagadNumber}</p>}
-                  {contact.rocketNumber && <p><span className="font-medium text-purple-600">{contact.rocketLabel || "রকেট:"}</span> {contact.rocketNumber}</p>}
-                </div>
-              </div>
-            )}
+            <div className="p-4 bg-sky-50 rounded-xl border border-sky-100">
+              <p className="text-xs font-semibold text-sky-900 mb-1">আমাদের ফাউন্ডেশনের ওয়েবসাইট</p>
+              <a
+                href="https://alahsanfoundation.site"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-primary font-medium hover:underline inline-flex items-center gap-1"
+              >
+                https://alahsanfoundation.site
+              </a>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Call to Action */}
-      <section className="bg-primary text-white py-10 rounded-lg container mx-auto px-4 text-center my-8">
-        <h2 className="text-3xl font-semibold">{contact.ctaTitle || "আজই আমাদের সঙ্গে যুক্ত হোন"}</h2>
-        <p className="mt-2 text-lg">
-          {contact.ctaSubtitle || "এই উদ্যোগের অংশ হয়ে মানুষের জীবনে ইতিবাচক পরিবর্তন আনুন।"}
+      <section className="bg-primary text-white py-10 rounded-2xl container mx-auto px-4 text-center my-8 shadow-sm">
+        <h2 className="text-3xl font-semibold">{contact.ctaTitle || "আজই নামাজ পোর্টালে যুক্ত হোন"}</h2>
+        <p className="mt-2 text-lg text-blue-100">
+          {contact.ctaSubtitle || "সময়মতো নামাজ আদায় ও ইবাদতের ধারাবাহিকতা রক্ষা করতে আমাদের বিভিন্ন সেবা ব্যবহার করুন।"}
         </p>
         <Link
-          to={contact.ctaButtonLink || "/donate"}
+          to={contact.ctaButtonLink || "/namaz"}
           className="btn mt-4 px-6 py-3 bg-white text-primary rounded-lg shadow hover:bg-gray-100 font-semibold"
         >
-          {contact.ctaButtonText || "অংশ নিন"}
+          {contact.ctaButtonText || "নামাজ পোর্টাল দেখুন"}
         </Link>
       </section>
     </div>

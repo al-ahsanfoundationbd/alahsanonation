@@ -1,130 +1,35 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { Helmet } from "react-helmet";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { AuthContext } from "../context/AuthProvider";
-import { DEFAULT_BRANDING, DEFAULT_TEAM, STORAGE_KEYS, useBranding } from "../context/BrandingContext";
-import { isTextScreenshotData } from "../utils/textFormatters";
-
+import { DEFAULT_BRANDING, useBranding } from "../context/BrandingContext";
 import { API_BASE as API } from "../utils/apiConfig";
+import { FaClock, FaCompass, FaBell, FaUserShield, FaExternalLinkAlt } from "react-icons/fa";
+
 const tabs = [
   ["overview", "১. সাইট পরিচিতি ও থিম"],
   ["siteText", "২. সাইটের লেখা ও মেনু"],
   ["hero", "৩. হিরো স্লাইডার"],
   ["team", "৪. নির্বাহী কমিটি ও উদ্যোক্তা"],
   ["about", "৫. আমাদের সম্পর্কে পাতা"],
-  ["howItWorks", "৬. যেভাবে কাজ করে ও বিভাগ"],
+  ["howItWorks", "৬. বৈশিষ্ট্য ও বিভাগসমূহ"],
   ["testimonials", "৭. মানুষের অভিজ্ঞতা ও রিভিউ"],
   ["faqs", "৮. সাধারণ জিজ্ঞাসা (FAQ)"],
   ["contact", "৯. যোগাযোগ ও সোশ্যাল লিংক"],
-  ["campaigns", "১০. কার্যক্রম ও ছবি"],
-  ["donations", "১১. অনুদান যাচাই"],
-  ["expenses", "১২. আয়-ব্যয় হিসাব"],
+  ["namazAdmin", "১০. নামাজ পোর্টাল কনসোল"],
 ];
-const money = (amount) => `৳${Number(amount || 0).toLocaleString("bn-BD")}`;
-const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
-
-async function imageToDataUrl(file) {
-  if (!IMAGE_TYPES.has(file?.type)) {
-    throw new Error("PNG, JPEG, WebP বা GIF ছবির ফাইল নির্বাচন করুন।");
-  }
-  if (file.size > 750 * 1024) throw new Error("ছবির মূল ফাইল ৭৫০ কিলোবাইটের মধ্যে রাখুন।");
-
-  let uploadFile = file;
-  if (file.size > 180 * 1024 && typeof createImageBitmap === "function") {
-    const bitmap = await createImageBitmap(file);
-    const maxSide = 1600;
-    let scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    let blob = null;
-    for (let attempt = 0; attempt < 7; attempt += 1) {
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82 - attempt * 0.04));
-      if (blob && blob.size <= 180 * 1024) break;
-      scale *= 0.82;
-    }
-    bitmap.close();
-    if (!blob || blob.size > 180 * 1024) throw new Error("ছবিটি ছোট করে আপলোড করুন।");
-    uploadFile = blob;
-  }
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("ছবিটি পড়া যায়নি।"));
-    reader.readAsDataURL(uploadFile);
-  });
-}
-
-const emailStatusText = (status) => ({
-  sent: "পাঠানো হয়েছে",
-  failed: "পাঠানো ব্যর্থ",
-  pending: "পাঠানোর অপেক্ষায়",
-  unknown: "অবস্থা জানা নেই",
-}[status] || "অবস্থা জানা নেই");
-
-const mergeRecords = (remoteList = [], localList = [], key = "id") => {
-  const map = new Map();
-  for (const item of localList || []) {
-    if (item && item[key]) map.set(String(item[key]), item);
-  }
-  for (const item of remoteList || []) {
-    if (item && item[key]) {
-      const existing = map.get(String(item[key])) || {};
-      map.set(String(item[key]), { ...existing, ...item });
-    }
-  }
-  return Array.from(map.values());
-};
 
 const AdminSettings = () => {
   const { user } = useContext(AuthContext);
-  const { settings, campaigns: sharedCampaigns, saveSettings, saveCampaigns } = useBranding();
+  const { settings, saveSettings } = useBranding();
   const [section, setSection] = useState("overview");
   const [form, setForm] = useState({ ...DEFAULT_BRANDING, ...settings });
-  const [campaignList, setCampaignList] = useState(sharedCampaigns || []);
-  const campaignListRef = useRef(sharedCampaigns || []);
-
-  const [donations, setDonations] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS.DONATIONS);
-      return raw ? JSON.parse(raw) : [];
-    } catch { return []; }
-  });
-
-  const [expenses, setExpenses] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS.EXPENSES);
-      return raw ? JSON.parse(raw) : [];
-    } catch { return []; }
-  });
-
-  const [loading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [emailConfigStatus, setEmailConfigStatus] = useState({
-    configured: false,
-    sender: null,
-    source: "none",
-  });
-  const [emailForm, setEmailForm] = useState({ apiKey: "", fromEmail: "" });
-  const [showEmailConfigModal, setShowEmailConfigModal] = useState(false);
-  const [newExpense, setNewExpense] = useState({ title: "", category: "", amount: "", note: "" });
   const inputClass = "mt-2 w-full rounded-xl border border-gray-300 px-4 py-3 outline-primary";
-
-  useEffect(() => { campaignListRef.current = campaignList; }, [campaignList]);
 
   const refresh = useCallback(async () => {
     try {
-      let currentLocalDonations = [];
-      let currentLocalExpenses = [];
-      try {
-        const rawDonations = localStorage.getItem(STORAGE_KEYS.DONATIONS);
-        if (rawDonations) currentLocalDonations = JSON.parse(rawDonations);
-        const rawExpenses = localStorage.getItem(STORAGE_KEYS.EXPENSES);
-        if (rawExpenses) currentLocalExpenses = JSON.parse(rawExpenses);
-      } catch { /* ignore */ }
-
       const authHeaders = {
         "x-admin-email": user?.email || "alahsanfoundationbangladesh@gmail.com",
       };
@@ -138,1489 +43,868 @@ const AdminSettings = () => {
 
       if (response.ok) {
         const data = await response.json();
-        if (Array.isArray(data.donations)) {
-          const merged = mergeRecords(data.donations, currentLocalDonations, "id")
-            .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-          setDonations(merged);
-          try { localStorage.setItem(STORAGE_KEYS.DONATIONS, JSON.stringify(merged)); } catch { /* ignore */ }
-        }
-        if (Array.isArray(data.expenses)) {
-          const merged = mergeRecords(data.expenses, currentLocalExpenses, "id")
-            .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-          setExpenses(merged);
-          try { localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(merged)); } catch { /* ignore */ }
-        }
         if (data.settings && typeof data.settings === "object") {
           setForm((current) => ({ ...current, ...DEFAULT_BRANDING, ...data.settings }));
         }
-        if (Array.isArray(data.campaigns) && data.campaigns.length > 0) {
-          setCampaignList(data.campaigns);
-        }
-        if (data.emailConfigured !== undefined) {
-          setEmailConfigStatus({
-            configured: Boolean(data.emailConfigured),
-            sender: data.emailSender || null,
-            source: data.emailConfigSource || "none",
-          });
-          if (data.emailSender) {
-            setEmailForm((prev) => ({ ...prev, fromEmail: data.emailSender }));
-          }
-        }
       }
-    } catch (error) {
-      console.info("Could not fetch cloud admin data, working from local storage:", error);
-    } finally {
-      if (!campaignListRef.current?.length) {
-        try {
-          const seedResponse = await fetch("/donation-campaigns.json");
-          const seed = await seedResponse.json();
-          if (Array.isArray(seed) && seed.length > 0) {
-            setCampaignList(seed);
-          }
-        } catch { /* ignore */ }
-      }
+    } catch (e) {
+      console.warn("Could not fetch remote admin data:", e);
     }
-  }, []);
-
-  useEffect(() => { refresh(); }, [refresh]);
+  }, [user]);
 
   useEffect(() => {
-    setForm((current) => ({ ...current, ...DEFAULT_BRANDING, ...settings }));
-    if (Array.isArray(sharedCampaigns) && sharedCampaigns.length > 0) {
-      setCampaignList(sharedCampaigns);
-    }
-  }, [settings, sharedCampaigns]);
+    refresh();
+  }, [refresh]);
 
-  const totals = useMemo(() => {
-    const received = donations.filter((d) => d.status === "approved").reduce((sum, d) => sum + Number(d.amount || 0), 0);
-    const pending = donations.filter((d) => d.status === "pending").reduce((sum, d) => sum + Number(d.amount || 0), 0);
-    const spent = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    return { received, pending, spent, balance: received - spent };
-  }, [donations, expenses]);
+  useEffect(() => {
+    setForm((current) => ({ ...DEFAULT_BRANDING, ...settings, ...current }));
+  }, [settings]);
 
-  const postAdmin = async (payload) => {
-    const headers = {
-      "Content-Type": "application/json",
-      "x-admin-email": user?.email || "alahsanfoundationbangladesh@gmail.com",
-    };
-    if (user?.token) {
-      headers["Authorization"] = `Bearer ${user.token}`;
-    }
-    const response = await fetch(`${API}?action=admin`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "অনুরোধটি সার্ভারে প্রক্রিয়া করা যায়নি।");
-    return data;
-  };
-
-  const saveBranding = async (event, customMsg) => {
-    event?.preventDefault();
-    setBusy(true);
-    try {
-      const result = await saveSettings(form);
-      if (result.persistence === "database") {
-        toast.success(customMsg || "পরিবর্তনগুলো সার্ভারে স্থায়ীভাবে সংরক্ষণ করা হয়েছে।");
-      } else if (result.persistence === "temporary") {
-        toast.error("ডাটাবেজে সংরক্ষণ হয়নি; সার্ভারের অস্থায়ী মেমোরিতে আছে। স্থায়ী সংরক্ষণের জন্য Supabase সংযোগ দরকার।");
-      } else {
-        toast.error(result.warning || "পরিবর্তন এই ব্রাউজারে সংরক্ষিত হয়েছে, তবে সার্ভারে স্থায়ীভাবে সংরক্ষণ হয়নি।");
-      }
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleImage = async (event, setter) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      const dataUrl = await imageToDataUrl(file);
-      setter(dataUrl);
-      toast.success("ছবি নির্বাচন সম্পন্ন হয়েছে।");
-    } catch (error) {
-      toast.error(error.message);
-    }
-  };
-
-  // Hero slide helpers
-  const updateHero = (index, key, value) => {
-    setForm((current) => ({
-      ...current,
-      heroSlides: (current.heroSlides || DEFAULT_BRANDING.heroSlides).map((slide, i) =>
-        i === index ? { ...slide, [key]: value } : slide
-      ),
-    }));
-  };
-
-  const addHeroSlide = () => {
-    setForm((current) => ({
-      ...current,
-      heroSlides: [...(current.heroSlides || DEFAULT_BRANDING.heroSlides), {
-        id: Date.now(),
-        image: "",
-        heading: "নতুন স্লাইড",
-        description: "",
-        buttonLabel: "এখনই অনুদান দিন",
-        buttonLink: "/donate",
-      }],
-    }));
-  };
-
-  const removeHeroSlide = (index) => {
-    setForm((current) => ({
-      ...current,
-      heroSlides: (current.heroSlides || []).filter((_, i) => i !== index),
-    }));
-  };
-
-  const updateCampaignOwner = (key, value) => {
-    setForm((current) => ({
-      ...current,
-      campaignOwner: {
-        ...(current.campaignOwner || DEFAULT_BRANDING.campaignOwner),
-        [key]: value,
+  const updateNested = (parent, field, value) => {
+    setForm((prev) => ({
+      ...prev,
+      [parent]: {
+        ...(prev[parent] || {}),
+        [field]: value,
       },
     }));
   };
 
-  // Team member helpers
-  const updateTeamMember = (index, key, value) => {
-    setForm((current) => {
-      const about = current.about || {};
-      const teamMembers = (about.teamMembers || DEFAULT_TEAM).map((m, i) =>
-        i === index ? { ...m, [key]: value } : m
-      );
-      return { ...current, about: { ...about, teamMembers } };
-    });
-  };
-
-  const addTeamMember = () => {
-    setForm((current) => {
-      const about = current.about || {};
-      const teamMembers = [...(about.teamMembers || DEFAULT_TEAM), {
-        id: Date.now(),
-        name: "নতুন সদস্যের নাম",
-        role: "পদবি বা দায়িত্ব",
-        image: "https://i.ibb.co.com/XZdP5hF/2023-05-15-1.jpg",
-        bio: "",
-      }];
-      return { ...current, about: { ...about, teamMembers } };
-    });
-  };
-
-  const removeTeamMember = (index) => {
-    setForm((current) => {
-      const about = current.about || {};
-      const teamMembers = (about.teamMembers || []).filter((_, i) => i !== index);
-      return { ...current, about: { ...about, teamMembers } };
-    });
-  };
-
-  // About helpers
-  const updateAbout = (key, value) => {
-    setForm((current) => ({
-      ...current,
-      about: { ...(current.about || {}), [key]: value },
-    }));
-  };
-
-  // How it works helpers
-  const updateHowItWorks = (key, value) => {
-    setForm((current) => ({
-      ...current,
-      howItWorks: { ...(current.howItWorks || {}), [key]: value },
-    }));
-  };
-
-  const updateStep = (index, key, value) => {
-    setForm((current) => {
-      const how = current.howItWorks || {};
-      const steps = (how.steps || []).map((step, i) =>
-        i === index ? { ...step, [key]: value } : step
-      );
-      return { ...current, howItWorks: { ...how, steps } };
-    });
-  };
-
-  // Testimonial helpers
-  const updateTestimonial = (index, key, value) => {
-    setForm((current) => {
-      const test = current.testimonials || {};
-      const items = (test.items || []).map((item, i) =>
-        i === index ? { ...item, [key]: value } : item
-      );
-      return { ...current, testimonials: { ...test, items } };
-    });
-  };
-
-  const addTestimonial = () => {
-    setForm((current) => {
-      const test = current.testimonials || {};
-      const items = [...(test.items || []), {
-        id: Date.now(),
-        name: "নতুন ব্যক্তির নাম",
-        role: "উপকারভোগী বা স্বেচ্ছাসেবক",
-        location: "স্থান / শহর",
-        title: "শিরোনাম",
-        message: "অভিজ্ঞতা বা বক্তব্য লিখুন...",
-        image: "https://i.ibb.co.com/XZdP5hF/2023-05-15-1.jpg",
-      }];
-      return { ...current, testimonials: { ...test, items } };
-    });
-  };
-
-  const removeTestimonial = (index) => {
-    setForm((current) => {
-      const test = current.testimonials || {};
-      const items = (test.items || []).filter((_, i) => i !== index);
-      return { ...current, testimonials: { ...test, items } };
-    });
-  };
-
-  // FAQ helpers
-  const updateFaq = (index, key, value) => {
-    setForm((current) => {
-      const faq = current.faqs || {};
-      const items = (faq.items || []).map((item, i) =>
-        i === index ? { ...item, [key]: value } : item
-      );
-      return { ...current, faqs: { ...faq, items } };
-    });
-  };
-
-  const addFaq = () => {
-    setForm((current) => {
-      const faq = current.faqs || {};
-      const items = [...(faq.items || []), {
-        id: Date.now(),
-        question: "নতুন প্রশ্ন?",
-        answer: "প্রশ্নের উত্তর এখানে লিখুন...",
-      }];
-      return { ...current, faqs: { ...faq, items } };
-    });
-  };
-
-  const removeFaq = (index) => {
-    setForm((current) => {
-      const faq = current.faqs || {};
-      const items = (faq.items || []).filter((_, i) => i !== index);
-      return { ...current, faqs: { ...faq, items } };
-    });
-  };
-
-  // Contact helpers
-  const updateContact = (key, value) => {
-    setForm((current) => ({
-      ...current,
-      contact: { ...(current.contact || {}), [key]: value },
-    }));
-  };
-
-  // Campaign helpers
-  const saveCampaignImages = async () => {
-    setBusy(true);
+  const handleSaveSettings = async (e) => {
+    e?.preventDefault();
     try {
-      const result = await saveCampaigns(campaignList);
-      if (result.persistence === "database") {
-        toast.success("কার্যক্রমের তথ্য ও ছবি সার্ভারে স্থায়ীভাবে সংরক্ষিত হয়েছে।");
-      } else {
-        toast.error(result.warning || "কার্যক্রম এই ব্রাউজারে সংরক্ষিত হয়েছে, তবে সার্ভারে স্থায়ীভাবে সংরক্ষণ হয়নি।");
-      }
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const updateCampaign = (index, key, value) => {
-    setCampaignList((current) => current.map((campaign, i) =>
-      i === index ? { ...campaign, [key]: value } : campaign
-    ));
-  };
-
-  const removeCampaign = (index) => {
-    setCampaignList((list) => list.filter((_, i) => i !== index));
-  };
-
-  const updateLocalDonations = (id, updates) => {
-    setDonations((prev) => {
-      const updated = prev.map((d) => (String(d.id) === String(id) ? { ...d, ...updates } : d));
-      try { localStorage.setItem(STORAGE_KEYS.DONATIONS, JSON.stringify(updated)); } catch { /* ignore */ }
-      return updated;
-    });
-  };
-
-  const verifyDonation = async (id, action) => {
-    setBusy(true);
-    const now = new Date().toISOString();
-    const invoiceNumber = `AHF-${String(id).slice(-10).toUpperCase()}`;
-
-    if (action === "verify-donation") {
-      updateLocalDonations(id, {
-        status: "approved",
-        invoiceNumber,
-        approvedAt: now,
-        emailStatus: "pending",
-      });
-    } else {
-      updateLocalDonations(id, {
-        status: "rejected",
-        rejectedAt: now,
-      });
-    }
-
-    try {
-      const result = await postAdmin({ action, id });
-      if (result.donation) {
-        updateLocalDonations(id, result.donation);
-      }
-      toast.success(result.message || (action === "verify-donation" ? "অনুদান যাচাই ও রসিদ তৈরি হয়েছে।" : "অনুদান বাতিল করা হয়েছে।"));
-    } catch (_err) {
-      console.info(_err);
-      toast.success(action === "verify-donation" ? "অনুদান সফলভাবে যাচাই ও অনুমোদিত হয়েছে (লোকাল সংরক্ষণ)।" : "অনুদান বাতিল করা হয়েছে (লোকাল সংরক্ষণ)।");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveEmailConfig = async (e) => {
-    e.preventDefault();
-    if (!emailForm.apiKey && !emailForm.fromEmail) {
-      toast.error("Resend API Key এবং প্রেরক ইমেইল পূরণ করুন।");
-      return;
-    }
-    setBusy(true);
-    const toastId = toast.loading("ইমেইল কনফিগারেশন সংরক্ষণ হচ্ছে…");
-    try {
-      const result = await postAdmin({
-        action: "save-email-config",
-        apiKey: emailForm.apiKey,
-        fromEmail: emailForm.fromEmail,
-      });
-      toast.success(result.message || "ইমেইল সেটিংস সংরক্ষিত হয়েছে!", { id: toastId });
-      setShowEmailConfigModal(false);
-      setEmailForm((prev) => ({ ...prev, apiKey: "" }));
-      await refresh();
+      setBusy(true);
+      await saveSettings(form);
+      toast.success("সেটিংস সফলভাবে সংরক্ষিত হয়েছে!");
     } catch (err) {
-      toast.error(err.message || "ইমেইল সেটিংস সংরক্ষণ করা যায়নি।", { id: toastId });
+      console.error(err);
+      toast.error("সেটিংস সংরক্ষণ ব্যর্থ হয়েছে: " + (err.message || "অজ্ঞাত সমস্যা"));
     } finally {
       setBusy(false);
     }
   };
-
-  const resendReceipt = async (donation) => {
-    setBusy(true);
-    try {
-      const attemptId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const result = await postAdmin({ action: "resend-receipt", id: donation.id, attemptId });
-      if (result.donation) {
-        updateLocalDonations(donation.id, result.donation);
-      }
-      toast.success(result.message || "রসিদ ইমেইল পাঠানো হয়েছে।");
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const submitExpense = async (event) => {
-    event.preventDefault();
-    setBusy(true);
-    const id = globalThis.crypto?.randomUUID?.() || `exp_${Date.now()}`;
-    const record = {
-      id,
-      title: newExpense.title.trim(),
-      category: newExpense.category.trim(),
-      amount: Number(newExpense.amount),
-      note: newExpense.note.trim(),
-      createdAt: new Date().toISOString(),
-      createdBy: user?.email || "admin",
-    };
-
-    setExpenses((prev) => {
-      const updated = [record, ...prev];
-      try { localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(updated)); } catch { /* ignore */ }
-      return updated;
-    });
-    setNewExpense({ title: "", category: "", amount: "", note: "" });
-    toast.success("ব্যয়ের তথ্য স্থায়ীভাবে সংরক্ষণ করা হয়েছে।");
-
-    try {
-      await postAdmin({ action: "add-expense", ...record });
-    } catch (error) {
-      console.info("Expense saved locally; cloud sync pending:", error);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const pendingDonations = donations.filter((donation) => donation.status === "pending");
-  const approvedDonations = donations.filter((donation) => donation.status === "approved");
-  const heroSlides = Array.isArray(form.heroSlides) ? form.heroSlides : DEFAULT_BRANDING.heroSlides;
-  const teamMembers = Array.isArray(form.about?.teamMembers) ? form.about.teamMembers : DEFAULT_TEAM;
-  const howSteps = Array.isArray(form.howItWorks?.steps) ? form.howItWorks.steps : DEFAULT_BRANDING.howItWorks.steps;
-  const testimonialItems = Array.isArray(form.testimonials?.items) ? form.testimonials.items : DEFAULT_BRANDING.testimonials.items;
-  const faqItems = Array.isArray(form.faqs?.items) ? form.faqs.items : DEFAULT_BRANDING.faqs.items;
-  const contact = form.contact || DEFAULT_BRANDING.contact;
-  const about = form.about || DEFAULT_BRANDING.about;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8">
-      <Helmet><title>অ্যাডমিন প্যানেল - {settings.siteName}</title></Helmet>
-      <header className="mb-7 rounded-3xl bg-primary p-7 text-white shadow-lg" data-aos="fade-down">
-        <p className="text-sm font-semibold text-white/80">সাইট পরিচালনা ও নিয়ন্ত্রণ</p>
-        <h1 className="mt-2 text-3xl font-bold">অ্যাডমিন কন্ট্রোল সেন্টার</h1>
-        <p className="mt-2">ওয়েবসাইটের প্রতিটি পাতা, লেখা, ছবি, নির্বাহী কমিটি, অনুদান ও ব্যয়ের হিসাব পরিচালনা করুন।</p>
-        <p className="mt-2 text-sm text-white/80">লগইন করা অ্যাডমিন: {user?.email}</p>
-      </header>
+    <main className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6">
+      <Helmet>
+        <title>অ্যাডমিন সেটিংস - {settings.siteName}</title>
+      </Helmet>
 
-      {/* Top Ledger Cards */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[["যাচাইকৃত অনুদান", money(totals.received)], ["যাচাইয়ের অপেক্ষায়", money(totals.pending)], ["মোট ব্যয়", money(totals.spent)], ["বর্তমান তহবিল", money(totals.balance)]].map(([title, value], index) => (
-          <article key={title} className="rounded-2xl bg-white p-5 shadow-sm border border-gray-100" data-aos="fade-up" data-aos-delay={index * 60}>
-            <p className="text-sm text-gray-500 font-medium">{title}</p>
-            <p className="mt-2 text-2xl font-bold text-primary">{value}</p>
-          </article>
-        ))}
-      </div>
+      <div className="max-w-6xl mx-auto space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+              সাইট অ্যাডমিন সেটিংস
+            </h1>
+            <p className="text-sm text-gray-500 mt-1">
+              আল-আহসান নামাজ পোর্টালের কন্টেন্ট, ব্র্যান্ডিং ও সেটিংস নিয়ন্ত্রণ করুন।
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/namaz/admin"
+              className="btn btn-sm bg-emerald-600 hover:bg-emerald-700 text-white border-none gap-2"
+            >
+              <FaUserShield /> নামাজ পোর্টাল কনসোল
+            </Link>
+            <Link
+              to="/"
+              className="btn btn-sm btn-outline gap-1"
+            >
+              সাইট দেখুন <FaExternalLinkAlt className="text-xs" />
+            </Link>
+          </div>
+        </header>
 
-      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-        {/* Navigation Sidebar */}
-        <nav aria-label="অ্যাডমিন মেনু" className="h-fit rounded-2xl bg-white p-3 shadow-sm border border-gray-100 sticky top-4" data-aos="fade-right">
-          <p className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-gray-400">কনটেন্ট ও পরিচালনা</p>
+        {/* Navigation Tabs */}
+        <div className="flex gap-2 overflow-x-auto pb-2 border-b border-gray-200">
           {tabs.map(([id, label]) => (
             <button
               key={id}
               onClick={() => setSection(id)}
-              className={`mb-1 w-full rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition-colors ${
-                section === id ? "bg-primary text-white shadow" : "hover:bg-gray-100 text-gray-700"
+              className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition ${
+                section === id
+                  ? "bg-primary text-white shadow-sm"
+                  : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
               }`}
             >
               {label}
             </button>
           ))}
-          <div className="border-t border-gray-100 mt-3 pt-3">
+        </div>
+
+        {/* Tab 1: Overview */}
+        {section === "overview" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">১. সাইট পরিচিতি ও থিম</h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">সাইটের নাম</label>
+                <input
+                  type="text"
+                  value={form.siteName || ""}
+                  onChange={(e) => setForm({ ...form, siteName: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">থিম প্রাইমারি কালার (Hex)</label>
+                <div className="flex gap-3 items-center mt-2">
+                  <input
+                    type="color"
+                    value={form.primaryColor || "#4A90E2"}
+                    onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                    className="h-11 w-14 rounded-lg cursor-pointer border border-gray-300"
+                  />
+                  <input
+                    type="text"
+                    value={form.primaryColor || "#4A90E2"}
+                    onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                    className="flex-1 rounded-xl border border-gray-300 px-4 py-3 outline-primary"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">হোমপেজ পরিচিতি শিরোনাম</label>
+              <input
+                type="text"
+                value={form.overviewTitle || ""}
+                onChange={(e) => setForm({ ...form, overviewTitle: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">হোমপেজ পরিচিতি ও বৈশিষ্ট্যের বিবরণ</label>
+              <textarea
+                rows={6}
+                value={form.overview || ""}
+                onChange={(e) => setForm({ ...form, overview: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">পরিচিতি বাটনের লেখা</label>
+                <input
+                  type="text"
+                  value={form.overviewButtonText || ""}
+                  onChange={(e) => setForm({ ...form, overviewButtonText: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700">পরিচিতি বাটনের লিংক</label>
+                <input
+                  type="text"
+                  value={form.overviewButtonLink || ""}
+                  onChange={(e) => setForm({ ...form, overviewButtonLink: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
             <button
-              onClick={refresh}
-              className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-center text-xs font-semibold text-gray-600 hover:bg-gray-50"
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
             >
-              🔄 তথ্য রিফ্রেশ / রি-লোড
+              {busy ? "সংরক্ষণ হচ্ছে..." : "পরিবর্তন সংরক্ষণ করুন"}
             </button>
-          </div>
-        </nav>
+          </form>
+        )}
 
-        {/* Main Content Area */}
-        <section className="min-w-0 rounded-2xl bg-white p-5 shadow-sm sm:p-7 border border-gray-100" data-aos="fade-up">
-          {loading ? <p className="py-8 text-center text-gray-500">তথ্য আনা হচ্ছে…</p> : null}
+        {/* Tab 2: Site Text & Menus */}
+        {section === "siteText" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">২. সাইটের মেনুবার ও লেবেল</h2>
 
-          {/* 1. OVERVIEW & THEME */}
-          {!loading && section === "overview" && (
-            <form onSubmit={(e) => saveBranding(e, "সাইটের পরিচিতি ও থিম স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <div>
-                <h2 className="text-2xl font-bold text-gray-800">১. সাইটের পরিচিতি ও থিম</h2>
-                <p className="mt-1 text-gray-600 text-sm">ওয়েবসাইটের নাম, থিম রঙ, লোগো এবং হোমপেজ ওভারভিউ সরাসরি এখান থেকে পরিবর্তন করুন।</p>
+                <label className="block text-xs font-semibold text-gray-600">হোম মেনু</label>
+                <input
+                  type="text"
+                  value={form.navHomeText || ""}
+                  onChange={(e) => setForm({ ...form, navHomeText: e.target.value })}
+                  className={inputClass}
+                />
               </div>
-
-              <label className="block font-semibold">ওয়েবসাইটের নাম
-                <input className={inputClass} maxLength="80" value={form.siteName || ""} onChange={(e) => setForm({ ...form, siteName: e.target.value })} required />
-              </label>
-
-              <label className="block font-semibold">মূল থিমের রঙ (Primary Brand Color)
-                <div className="mt-2 flex items-center gap-4">
-                  <input type="color" value={form.primaryColor || "#4A90E2"} onChange={(e) => setForm({ ...form, primaryColor: e.target.value })} className="h-12 w-16 cursor-pointer rounded border p-1" />
-                  <code className="text-sm font-mono font-bold bg-gray-100 px-3 py-1.5 rounded-lg">{form.primaryColor}</code>
-                </div>
-              </label>
-
-              <div className="space-y-2">
-                <label className="block font-semibold">সাইটের লোগো (ছবি আপলোড বা লিংক দিন)</label>
-                <div className="flex flex-col sm:flex-row gap-3 items-center">
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => handleImage(e, (value) => setForm((current) => ({ ...current, logo: value })))} className={inputClass} />
-                  <span className="text-xs text-gray-400">অথবা URL:</span>
-                  <input type="text" placeholder="https://..." value={form.logo || ""} onChange={(e) => setForm({ ...form, logo: e.target.value })} className={inputClass} />
-                </div>
-                {form.logo && <div className="p-3 bg-gray-50 rounded-xl inline-block mt-2"><img src={form.logo} alt="লোগোর পূর্বরূপ" className="h-16 w-16 rounded-xl object-contain bg-white p-1 border" /></div>}
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">আজকের সময় মেনু</label>
+                <input
+                  type="text"
+                  value={form.navNamazText || ""}
+                  onChange={(e) => setForm({ ...form, navNamazText: e.target.value })}
+                  className={inputClass}
+                />
               </div>
-
-              <label className="block font-semibold">হোমপেজ ওভারভিউ / লক্ষ্য সেকশনের শিরোনাম
-                <input className={inputClass} maxLength="120" value={form.overviewTitle || ""} placeholder="আমাদের লক্ষ্য" onChange={(e) => setForm({ ...form, overviewTitle: e.target.value })} />
-                <span className="text-xs text-gray-400 mt-1 block">হোমপেজের ওভারভিউ সেকশনে বড় করে যে শিরোনাম দেখাবে (যেমন: &apos;আমাদের লক্ষ্য&apos;)।</span>
-              </label>
-
-              <label className="block font-semibold">হোমপেজ ওভারভিউ ও লক্ষ্যের বিস্তারিত লেখা
-                <textarea rows="6" maxLength="3000" className={inputClass} value={form.overview || ""} placeholder="ফাউন্ডেশনের মূল লক্ষ্য, ভিশন ও কার্যক্রম সম্পর্কে লিখুন..." onChange={(e) => setForm({ ...form, overview: e.target.value })} />
-                <span className="text-xs text-gray-400 mt-1 block">প্যারাগ্রাফ ও পয়েন্ট (যেমন: &apos;অসহায়দের পাশে দাঁড়ানো: বিস্তারিত…&apos;) আকারে লিখলে তা স্বয়ংক্রিয়ভাবে সাজানো বুলেট পয়েন্ট এবং প্যারাগ্রাফে সুন্দরভাবে প্রদর্শিত হবে।</span>
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="block font-semibold text-sm">বাটন টেক্সট
-                  <input className={inputClass} maxLength="80" value={form.overviewButtonText || ""} placeholder="আমাদের কার্যক্রম দেখুন" onChange={(e) => setForm((current) => ({ ...current, overviewButtonText: e.target.value }))} />
-                </label>
-                <label className="block font-semibold text-sm">বাটন লিংক
-                  <input className={inputClass} maxLength="200" placeholder="/campaigns" value={form.overviewButtonLink || ""} onChange={(e) => setForm((current) => ({ ...current, overviewButtonLink: e.target.value }))} />
-                </label>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">ক্যালেন্ডার মেনু</label>
+                <input
+                  type="text"
+                  value={form.navCalendarText || ""}
+                  onChange={(e) => setForm({ ...form, navCalendarText: e.target.value })}
+                  className={inputClass}
+                />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">কিবলা মেনু</label>
+                <input
+                  type="text"
+                  value={form.navQiblaText || ""}
+                  onChange={(e) => setForm({ ...form, navQiblaText: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">ট্র্যাকার মেনু</label>
+                <input
+                  type="text"
+                  value={form.navTrackerText || ""}
+                  onChange={(e) => setForm({ ...form, navTrackerText: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">রিমাইন্ডার মেনু</label>
+                <input
+                  type="text"
+                  value={form.navRemindersText || ""}
+                  onChange={(e) => setForm({ ...form, navRemindersText: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">লোকেশন ও সেটিংস মেনু</label>
+                <input
+                  type="text"
+                  value={form.navSettingsText || ""}
+                  onChange={(e) => setForm({ ...form, navSettingsText: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">ফাউন্ডেশন এক্সটার্নাল মেনু</label>
+                <input
+                  type="text"
+                  value={form.navFoundationText || ""}
+                  onChange={(e) => setForm({ ...form, navFoundationText: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">আমাদের সম্পর্কে মেনু</label>
+                <input
+                  type="text"
+                  value={form.navAboutText || ""}
+                  onChange={(e) => setForm({ ...form, navAboutText: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600">যোগাযোগ মেনু</label>
+                <input
+                  type="text"
+                  value={form.navContactText || ""}
+                  onChange={(e) => setForm({ ...form, navContactText: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+            </div>
 
-              <div className="space-y-2">
-                <label className="block font-semibold">ওভারভিউ ও লক্ষ্য অংশের ছবি (Photo)</label>
-                <div className="flex flex-col sm:flex-row gap-3 items-center">
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => handleImage(e, (value) => setForm((current) => ({ ...current, overviewImage: value })))} className={inputClass} />
-                  <span className="text-xs text-gray-400">অথবা URL:</span>
-                  <input type="text" placeholder="https://..." value={form.overviewImage || ""} onChange={(e) => setForm({ ...form, overviewImage: e.target.value })} className={inputClass} />
-                </div>
-                <p className="text-xs text-gray-500">এখানে মানবিক সহায়তা বা কার্যক্রমের আসল ছবি দিন। লেখার কোনো স্ক্রিনশট দেওয়ার প্রয়োজন নেই, কারণ লেখাগুলো সরাসরি টেক্সট হিসেবে সুন্দরভাবে প্রদর্শিত হবে।</p>
-                {isTextScreenshotData(form.overviewImage) && (
-                  <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-2">
-                    <div>
-                      <span className="font-semibold block">⚠️ পূর্বে লেখার একটি স্ক্রিনশট যুক্ত ছিল</span>
-                      <span>স্ক্রিনশটের বদলে সরাসরি আসল ফটো দেখাতে নিচের বাটনে ক্লিক করুন অথবা নতুন কোনো ছবি আপলোড করুন।</span>
-                    </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : "মেনু সংরক্ষণ করুন"}
+            </button>
+          </form>
+        )}
+
+        {/* Tab 3: Hero Slider */}
+        {section === "hero" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-bold text-gray-900">৩. হিরো স্লাইডার কনটেন্ট</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  const slides = form.heroSlides || [];
+                  const newId = (slides.length ? Math.max(...slides.map((s) => s.id || 0)) : 0) + 1;
+                  setForm({
+                    ...form,
+                    heroSlides: [
+                      ...slides,
+                      {
+                        id: newId,
+                        image: "/slide-1.webp",
+                        heading: "নতুন স্লাইড",
+                        description: "স্লাইডের বিবরণ লিখুন।",
+                        buttonLabel: "আজকের সময়",
+                        buttonLink: "/namaz",
+                      },
+                    ],
+                  });
+                }}
+                className="btn btn-sm btn-outline text-primary"
+              >
+                + নতুন স্লাইড যোগ করুন
+              </button>
+            </div>
+
+            <div className="space-y-6">
+              {(form.heroSlides || []).map((slide, idx) => (
+                <div key={slide.id || idx} className="p-5 border border-gray-200 rounded-xl bg-gray-50/50 space-y-4">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-sm text-gray-700">স্লাইড #{idx + 1}</span>
                     <button
                       type="button"
-                      onClick={() => setForm((curr) => ({ ...curr, overviewImage: "https://i.ibb.co.com/hFKT7MM/pexels-photo-6995106.webp" }))}
-                      className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-medium rounded-lg text-xs shrink-0 self-start sm:self-auto shadow-sm"
+                      onClick={() => {
+                        const updated = form.heroSlides.filter((_, i) => i !== idx);
+                        setForm({ ...form, heroSlides: updated });
+                      }}
+                      className="text-red-500 text-xs hover:underline"
                     >
-                      ডিফল্ট ছবি ব্যবহার করুন
+                      মুছে ফেলুন
                     </button>
                   </div>
-                )}
-                {form.overviewImage && !isTextScreenshotData(form.overviewImage) && (
-                  <div className="mt-2 relative inline-block">
-                    <img src={form.overviewImage} alt="ওভারভিউ ছবির পূর্বরূপ" className="max-h-48 rounded-xl object-cover border" />
-                  </div>
-                )}
-              </div>
 
-              <button disabled={busy} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "সাইট ওভারভিউ সংরক্ষণ"}
-              </button>
-            </form>
-          )}
-
-          {/* 2. SITE-WIDE TEXT */}
-          {!loading && section === "siteText" && (
-            <form onSubmit={(e) => saveBranding(e, "সাইটের লেখা ও মেনু স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="space-y-5">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">২. সাইটের লেখা ও মেনু</h2>
-                <p className="mt-1 text-gray-600 text-sm">নেভিগেশন মেনু, হোমপেজ বাটন, অর্থ অনুদান পাতা, কার্যক্রম পাতা এবং ফর্মের প্রতিটি লেখা সম্পাদনা করুন।</p>
-              </div>
-
-              {/* 1. Header Nav */}
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">প্রধান নেভিগেশন মেনুর লেখা</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {[["navHomeText", "হোম"], ["navCampaignsText", "অনুদান কার্যক্রম"], ["navDonateText", "অর্থ অনুদান"], ["navHowToHelpText", "কীভাবে সহায়তা করবেন"], ["navAboutText", "আমাদের সম্পর্কে"], ["navContactText", "যোগাযোগ"]].map(([key, label]) => (
-                    <label key={key} className="block text-sm font-semibold">{label}
-                      <input className={inputClass} maxLength="60" value={form[key] || ""} onChange={(e) => setForm((current) => ({ ...current, [key]: e.target.value }))} />
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* 2. Homepage Overview Button */}
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">হোমপেজের পরিচিতি বাটন</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">বাটনের লেখা
-                    <input className={inputClass} maxLength="80" value={form.overviewButtonText || ""} onChange={(e) => setForm((current) => ({ ...current, overviewButtonText: e.target.value }))} />
-                  </label>
-                  <label className="block text-sm font-semibold">বাটনের গন্তব্য (লিংক)
-                    <input className={inputClass} maxLength="200" placeholder="/about" value={form.overviewButtonLink || ""} onChange={(e) => setForm((current) => ({ ...current, overviewButtonLink: e.target.value }))} />
-                  </label>
-                </div>
-              </div>
-
-              {/* 3. Donate Page Text */}
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">অর্থ অনুদান পাতা (/donate)</h3>
-                <label className="block text-sm font-semibold">পাতার ট্যাগলাইন
-                  <input className={inputClass} maxLength="140" value={form.donatePageTagline || ""} placeholder="নিরাপদ ও যাচাইকৃত অনুদান" onChange={(e) => setForm((current) => ({ ...current, donatePageTagline: e.target.value }))} />
-                </label>
-                <label className="block text-sm font-semibold">পাতার মূল শিরোনাম
-                  <input className={inputClass} maxLength="140" value={form.donatePageTitle || ""} placeholder="অর্থ অনুদান দিন" onChange={(e) => setForm((current) => ({ ...current, donatePageTitle: e.target.value }))} />
-                </label>
-                <label className="block text-sm font-semibold">পাতার উপশিরোনাম (Subtitle)
-                  <textarea rows="2" className={inputClass} maxLength="300" value={form.donatePageSubtitle || ""} placeholder="বিকাশ, নগদ অথবা রকেট থেকে অর্থ পাঠিয়ে TrxID দিয়ে অনুদান জমা করুন।" onChange={(e) => setForm((current) => ({ ...current, donatePageSubtitle: e.target.value }))} />
-                </label>
-                <label className="block text-sm font-semibold">টাকা পাঠানোর নির্দেশনার শিরোনাম
-                  <input className={inputClass} maxLength="140" value={form.donateInstructionsTitle || ""} placeholder="টাকা পাঠানোর নম্বর" onChange={(e) => setForm((current) => ({ ...current, donateInstructionsTitle: e.target.value }))} />
-                </label>
-                <label className="block text-sm font-semibold">টাকা পাঠানোর নির্দেশনার বিবরণ
-                  <textarea rows="3" className={inputClass} maxLength="600" value={form.donateInstructionsText || ""} placeholder="বিকাশ, নগদ বা রকেট থেকে নিচের নম্বরে টাকা পাঠান..." onChange={(e) => setForm((current) => ({ ...current, donateInstructionsText: e.target.value }))} />
-                </label>
-              </div>
-
-              {/* 4. Campaigns Page Text */}
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">অনুদান কার্যক্রম পাতা (/campaigns)</h3>
-                <label className="block text-sm font-semibold">কার্যক্রম পাতার শিরোনাম
-                  <input className={inputClass} maxLength="140" value={form.campaignsPageTitle || ""} placeholder="অনুদান কার্যক্রম" onChange={(e) => setForm((current) => ({ ...current, campaignsPageTitle: e.target.value }))} />
-                </label>
-                <label className="block text-sm font-semibold">কার্যক্রম পাতার উপশিরোনাম
-                  <textarea rows="2" className={inputClass} maxLength="300" value={form.campaignsPageSubtitle || ""} placeholder="চলমান কার্যক্রমগুলো দেখুন এবং প্রয়োজনীয় শীতবস্ত্র ও অর্থ অনুদানের মাধ্যমে পাশে দাঁড়ান।" onChange={(e) => setForm((current) => ({ ...current, campaignsPageSubtitle: e.target.value }))} />
-                </label>
-              </div>
-
-              {/* 5. Campaign Details Form Text */}
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">সামগ্রী অনুদান ফর্ম (/campaign/:id)</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">ফর্মের শিরোনাম
-                    <input className={inputClass} maxLength="140" value={form.itemDonationTitle || ""} placeholder="সামগ্রী অনুদান দিন" onChange={(e) => setForm((current) => ({ ...current, itemDonationTitle: e.target.value }))} />
-                  </label>
-                  <label className="block text-sm font-semibold">জমা বোতামের লেখা
-                    <input className={inputClass} maxLength="80" value={form.itemDonationButtonText || ""} placeholder="অনুদানের তথ্য জমা দিন" onChange={(e) => setForm((current) => ({ ...current, itemDonationButtonText: e.target.value }))} />
-                  </label>
-                </div>
-              </div>
-
-              <button disabled={busy} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "সাইটের লেখা সংরক্ষণ করুন"}
-              </button>
-            </form>
-          )}
-
-          {/* 2. HERO SLIDER */}
-          {!loading && section === "hero" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-800">২. হিরো স্লাইডার</h2>
-                  <p className="mt-1 text-gray-600 text-sm">হোম পেজের ব্যানারের প্রতিটি স্লাইডের ছবি, লেখা, বাটন এবং সময় নিয়ন্ত্রণ করুন।</p>
-                </div>
-                <button type="button" onClick={addHeroSlide} className="rounded-xl bg-primary/10 border border-primary px-4 py-2 font-semibold text-primary hover:bg-primary/20 text-sm">
-                  + নতুন স্লাইড যোগ করুন
-                </button>
-              </div>
-
-              <label className="block max-w-xs font-semibold">কত সেকেন্ড পর স্লাইড স্বয়ংক্রিয়ভাবে বদলাবে?
-                <input type="number" min="1" max="60" step="1" className={inputClass} value={form.sliderAutoplayDelay || 5} onChange={(e) => setForm({ ...form, sliderAutoplayDelay: Number(e.target.value) })} />
-              </label>
-
-              {heroSlides.map((slide, index) => (
-                <article key={slide.id || index} className="space-y-4 rounded-2xl border border-gray-200 p-4 sm:p-5 bg-gray-50/50">
-                  <div className="flex items-center justify-between gap-3 border-b pb-3">
-                    <h3 className="text-lg font-bold text-gray-800">স্লাইড {index + 1}</h3>
-                    {heroSlides.length > 1 && (
-                      <button type="button" onClick={() => removeHeroSlide(index)} className="rounded-lg border border-red-200 px-3 py-1 text-xs text-red-600 hover:bg-red-50">
-                        স্লাইড মুছুন
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="block text-sm font-semibold">স্লাইডের ছবি (আপলোড করুন বা লিঙ্ক দিন)</label>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => handleImage(e, (val) => updateHero(index, "image", val))} className="text-sm" />
-                      <input type="text" placeholder="ছবির URL" value={slide.image || ""} onChange={(e) => updateHero(index, "image", e.target.value)} className={inputClass} />
-                    </div>
-                    {slide.image && <img src={slide.image} alt={`স্লাইড ${index + 1}`} className="max-h-40 w-full rounded-xl object-cover mt-2 border" />}
-                  </div>
-
-                  <label className="block text-sm font-semibold">স্লাইডের শিরোনাম
-                    <input className={inputClass} maxLength="140" value={slide.heading || ""} onChange={(e) => updateHero(index, "heading", e.target.value)} />
-                  </label>
-
-                  <label className="block text-sm font-semibold">বিবরণ
-                    <textarea className={inputClass} rows="2" maxLength="500" value={slide.description || ""} onChange={(e) => updateHero(index, "description", e.target.value)} />
-                  </label>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-sm font-semibold">বোতামের লেখা
-                      <input className={inputClass} maxLength="60" value={slide.buttonLabel || ""} onChange={(e) => updateHero(index, "buttonLabel", e.target.value)} />
-                    </label>
-                    <label className="block text-sm font-semibold">বোতামের লিঙ্ক
-                      <input className={inputClass} maxLength="200" placeholder="/donate" value={slide.buttonLink || ""} onChange={(e) => updateHero(index, "buttonLink", e.target.value)} />
-                    </label>
-                  </div>
-                </article>
-              ))}
-
-              <button disabled={busy} onClick={(e) => saveBranding(e, "হিরো স্লাইডসমূহ স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "হিরো স্লাইড সংরক্ষণ"}
-              </button>
-            </div>
-          )}
-
-          {/* 4. EXECUTIVE COMMITTEE & TEAM */}
-          {!loading && section === "team" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-800">৪. নির্বাহী কমিটি ও উদ্যোক্তা (Team & Organizer)</h2>
-                  <p className="mt-1 text-gray-600 text-sm">ওয়েবসাইটের নির্বাহী কমিটির নাম, পদবি, ছবি ও বিবরণ এবং কার্যক্রম উদ্যোক্তার প্রোফাইল পরিচালনা করুন।</p>
-                </div>
-                <button type="button" onClick={addTeamMember} className="rounded-xl bg-primary/10 border border-primary px-4 py-2 font-semibold text-primary hover:bg-primary/20 text-sm">
-                  + নতুন সদস্য যোগ করুন
-                </button>
-              </div>
-
-              <label className="block font-semibold">সেকশনের শিরোনাম
-                <input className={inputClass} value={about.teamSectionTitle || "আমাদের দলের সঙ্গে পরিচিত হোন"} onChange={(e) => updateAbout("teamSectionTitle", e.target.value)} />
-              </label>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                {teamMembers.map((member, index) => (
-                  <article key={member.id || index} className="space-y-3 rounded-2xl border border-gray-200 p-4 bg-gray-50/50">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <span className="font-bold text-sm text-gray-700">সদস্য #{index + 1}</span>
-                      {teamMembers.length > 1 && (
-                        <button type="button" onClick={() => removeTeamMember(index)} className="text-xs text-red-600 hover:underline">
-                          মুছে ফেলুন
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-4">
-                      <img src={member.image || "https://i.ibb.co.com/XZdP5hF/2023-05-15-1.jpg"} alt={member.name} className="h-16 w-16 rounded-full object-cover border" />
-                      <div className="flex-1">
-                        <label className="block text-xs font-semibold text-gray-600">ছবি পরিবর্তন</label>
-                        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => handleImage(e, (val) => updateTeamMember(index, "image", val))} className="text-xs mt-1 block w-full" />
-                      </div>
-                    </div>
-
-                    <label className="block text-xs font-semibold text-gray-600">ছবির সরাসরি URL
-                      <input className={inputClass} placeholder="https://..." value={member.image || ""} onChange={(e) => updateTeamMember(index, "image", e.target.value)} />
-                    </label>
-
-                    <label className="block text-xs font-semibold text-gray-600">পূর্ণ নাম
-                      <input className={inputClass} value={member.name || ""} onChange={(e) => updateTeamMember(index, "name", e.target.value)} required />
-                    </label>
-
-                    <label className="block text-xs font-semibold text-gray-600">পদবি বা দায়িত্ব
-                      <input className={inputClass} value={member.role || ""} onChange={(e) => updateTeamMember(index, "role", e.target.value)} required />
-                    </label>
-
-                    <label className="block text-xs font-semibold text-gray-600">সংক্ষিপ্ত পরিচয় বা নোট (ঐচ্ছিক)
-                      <input className={inputClass} value={member.bio || ""} onChange={(e) => updateTeamMember(index, "bio", e.target.value)} />
-                    </label>
-                  </article>
-                ))}
-              </div>
-
-              {/* Campaign Owner / Organizer Section */}
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4 mt-8">
-                <h3 className="font-bold text-lg text-primary">ক্যাম্পেইন উদ্যোক্তা / অর্গানাইজারের প্রোফাইল</h3>
-                <p className="text-xs text-gray-500">কার্যক্রমের বিস্তারিত পাতায় (Campaign Details) প্রদর্শিত উদ্যোক্তা বা ফাউন্ডেশন প্রধানের তথ্য।</p>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">উদ্যোক্তার নাম
-                    <input className={inputClass} value={form.campaignOwner?.name || ""} onChange={(e) => updateCampaignOwner("name", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">ইমেইল
-                    <input type="email" className={inputClass} value={form.campaignOwner?.email || ""} onChange={(e) => updateCampaignOwner("email", e.target.value)} />
-                  </label>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold">প্রোফাইল ছবি (আপলোড বা লিংক দিন)</label>
-                  <div className="flex flex-col sm:flex-row gap-3 items-center">
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => handleImage(e, (val) => updateCampaignOwner("profile_picture", val))} className="text-sm" />
-                    <input type="text" placeholder="ছবির URL" value={form.campaignOwner?.profile_picture || ""} onChange={(e) => updateCampaignOwner("profile_picture", e.target.value)} className={inputClass} />
-                  </div>
-                  {form.campaignOwner?.profile_picture && <img src={form.campaignOwner.profile_picture} alt="Owner" className="h-20 w-20 rounded-full object-cover border mt-2" />}
-                </div>
-
-                <label className="block text-sm font-semibold">সংক্ষিপ্ত বিবরণ বা পরিচয়
-                  <textarea rows="3" className={inputClass} value={form.campaignOwner?.bio || ""} onChange={(e) => updateCampaignOwner("bio", e.target.value)} />
-                </label>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">ফেসবুক প্রোফাইল URL
-                    <input className={inputClass} value={form.campaignOwner?.facebookUrl || ""} placeholder="https://facebook.com/..." onChange={(e) => updateCampaignOwner("facebookUrl", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">লিঙ্কডইন প্রোফাইল URL
-                    <input className={inputClass} value={form.campaignOwner?.linkedinUrl || ""} placeholder="https://linkedin.com/in/..." onChange={(e) => updateCampaignOwner("linkedinUrl", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">ইনস্টাগ্রাম প্রোফাইল URL
-                    <input className={inputClass} value={form.campaignOwner?.instagramUrl || ""} placeholder="https://instagram.com/..." onChange={(e) => updateCampaignOwner("instagramUrl", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">টুইটার / X প্রোফাইল URL
-                    <input className={inputClass} value={form.campaignOwner?.twitterUrl || ""} placeholder="https://twitter.com/..." onChange={(e) => updateCampaignOwner("twitterUrl", e.target.value)} />
-                  </label>
-                </div>
-              </div>
-
-              <button disabled={busy} onClick={(e) => saveBranding(e, "নির্বাহী কমিটি ও উদ্যোক্তার তথ্য স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "নির্বাহী কমিটির তথ্য সংরক্ষণ"}
-              </button>
-            </div>
-          )}
-
-          {/* 4. ABOUT US PAGE */}
-          {!loading && section === "about" && (
-            <form onSubmit={(e) => saveBranding(e, "আমাদের সম্পর্কে পাতার তথ্য স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="space-y-5">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">৫. আমাদের সম্পর্কে পাতা (/about)</h2>
-                <p className="mt-1 text-gray-600 text-sm">আমাদের লক্ষ্য (Mission), স্বপ্ন (Vision) এবং যুক্ত হওয়ার আহ্বান (CTA) অংশের লেখা ও ছবি সম্পাদনা করুন।</p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block font-semibold">পাতার মূল হেডার শিরোনাম
-                  <input className={inputClass} value={about.headerTitle || "আমাদের সম্পর্কে"} onChange={(e) => updateAbout("headerTitle", e.target.value)} />
-                </label>
-                <label className="block font-semibold">হেডার সাবটাইটেল
-                  <input className={inputClass} value={about.headerSubtitle || ""} onChange={(e) => updateAbout("headerSubtitle", e.target.value)} />
-                </label>
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">আমাদের লক্ষ্য (Our Mission)</h3>
-                <label className="block text-sm font-semibold">লক্ষ্য সেকশনের শিরোনাম
-                  <input className={inputClass} value={about.missionTitle || "আমাদের লক্ষ্য"} onChange={(e) => updateAbout("missionTitle", e.target.value)} />
-                </label>
-                <label className="block text-sm font-semibold">প্রথম অনুচ্ছেদ
-                  <textarea rows="3" className={inputClass} value={about.missionText1 || ""} onChange={(e) => updateAbout("missionText1", e.target.value)} />
-                </label>
-                <label className="block text-sm font-semibold">দ্বিতীয় অনুচ্ছেদ
-                  <textarea rows="3" className={inputClass} value={about.missionText2 || ""} onChange={(e) => updateAbout("missionText2", e.target.value)} />
-                </label>
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold">লক্ষ্য সেকশনের ছবি (Photo)</label>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => handleImage(e, (val) => updateAbout("missionImage", val))} className="text-sm" />
-                    <input type="text" placeholder="ছবির URL" value={about.missionImage || ""} onChange={(e) => updateAbout("missionImage", e.target.value)} className={inputClass} />
-                  </div>
-                  {isTextScreenshotData(about.missionImage) && (
-                    <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs p-3 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-2">
-                      <span>⚠️ পূর্বে লেখার স্ক্রিনশট ছিল। আসল ফটো প্রদর্শন করতে ডিফল্ট ছবি নির্বাচন করুন:</span>
-                      <button
-                        type="button"
-                        onClick={() => updateAbout("missionImage", "https://i.ibb.co.com/hFKT7MM/pexels-photo-6995106.webp")}
-                        className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-medium rounded-lg text-xs shrink-0"
-                      >
-                        ডিফল্ট ছবি ব্যবহার করুন
-                      </button>
-                    </div>
-                  )}
-                  {about.missionImage && !isTextScreenshotData(about.missionImage) && (
-                    <img src={about.missionImage} alt="Mission" className="max-h-40 rounded-xl object-cover border mt-2" />
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">আমাদের স্বপ্ন (Our Vision)</h3>
-                <label className="block text-sm font-semibold">স্বপ্ন সেকশনের শিরোনাম
-                  <input className={inputClass} value={about.visionTitle || "আমাদের স্বপ্ন"} onChange={(e) => updateAbout("visionTitle", e.target.value)} />
-                </label>
-                <label className="block text-sm font-semibold">বিস্তারিত বর্ণনা
-                  <textarea rows="3" className={inputClass} value={about.visionText || ""} onChange={(e) => updateAbout("visionText", e.target.value)} />
-                </label>
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">যুক্ত হওয়ার আহ্বান (Call To Action)</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">CTA শিরোনাম
-                    <input className={inputClass} value={about.ctaTitle || "আজই আমাদের সঙ্গে যুক্ত হোন"} onChange={(e) => updateAbout("ctaTitle", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">CTA সাবটাইটেল
-                    <input className={inputClass} value={about.ctaSubtitle || ""} onChange={(e) => updateAbout("ctaSubtitle", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">বোতামের লেখা
-                    <input className={inputClass} value={about.ctaButtonText || "অংশ নিন"} onChange={(e) => updateAbout("ctaButtonText", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">বোতামের লিঙ্ক
-                    <input className={inputClass} value={about.ctaButtonLink || "/donate"} onChange={(e) => updateAbout("ctaButtonLink", e.target.value)} />
-                  </label>
-                </div>
-              </div>
-
-              <button disabled={busy} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "আমাদের সম্পর্কে পাতা সংরক্ষণ"}
-              </button>
-            </form>
-          )}
-
-          {/* 5. HOW IT WORKS */}
-          {!loading && section === "howItWorks" && (
-            <form onSubmit={(e) => saveBranding(e, "যেভাবে কাজ করে সেকশনটি স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="space-y-5">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">৬. যেভাবে কাজ করে ও বিভাগ</h2>
-                <p className="mt-1 text-gray-600 text-sm">সহায়তা কার্যক্রম পরিচালনার ধাপসমূহ, কার্যক্রমের বিভাগ তালিকা ও ধাপচিত্র পরিচালনা করুন।</p>
-              </div>
-
-              <label className="block font-semibold">সেকশনের মূল শিরোনাম
-                <input className={inputClass} value={form.howItWorks?.title || "যেভাবে কাজ করে"} onChange={(e) => updateHowItWorks("title", e.target.value)} />
-              </label>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                {howSteps.map((step, index) => (
-                  <article key={step.id || index} className="space-y-2 rounded-2xl border border-gray-200 p-4 bg-gray-50/50">
-                    <span className="font-bold text-sm text-primary">ধাপ #{index + 1}</span>
-                    <div className="grid grid-cols-[80px_1fr] gap-2">
-                      <label className="block text-xs font-semibold">নম্বর
-                        <input className={inputClass} value={step.stepNumber || (index + 1)} onChange={(e) => updateStep(index, "stepNumber", e.target.value)} />
-                      </label>
-                      <label className="block text-xs font-semibold">ধাপের শিরোনাম
-                        <input className={inputClass} value={step.title || ""} onChange={(e) => updateStep(index, "title", e.target.value)} />
-                      </label>
-                    </div>
-                    <label className="block text-xs font-semibold">ধাপের বিবরণ
-                      <textarea rows="2" className={inputClass} value={step.description || ""} onChange={(e) => updateStep(index, "description", e.target.value)} />
-                    </label>
-                  </article>
-                ))}
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">কার্যক্রমের বিভাগ তালিকা</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">বিভাগ বক্সের শিরোনাম
-                    <input className={inputClass} value={form.howItWorks?.divisionsTitle || "কার্যক্রমের বিভাগ"} onChange={(e) => updateHowItWorks("divisionsTitle", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">বিভাগ বক্সের সাবটাইটেল
-                    <input className={inputClass} value={form.howItWorks?.divisionsSubtitle || "বর্তমানে আমরা নিচের বিভাগগুলোতে কাজ করছি:"} onChange={(e) => updateHowItWorks("divisionsSubtitle", e.target.value)} />
-                  </label>
-                </div>
-                <label className="block text-sm font-semibold">বিভাগসমূহের তালিকা (কমা দিয়ে আলাদা করুন)
-                  <input className={inputClass} value={form.howItWorks?.divisions || "ঢাকা, চট্টগ্রাম, সিলেট, খুলনা, রাজশাহী, বরিশাল, রংপুর, ময়মনসিংহ"} onChange={(e) => updateHowItWorks("divisions", e.target.value)} />
-                </label>
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold">ধাপচিত্র বা ফ্লোচার্টের ছবি</label>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => handleImage(e, (val) => updateHowItWorks("flowchartImage", val))} className="text-sm" />
-                    <input type="text" placeholder="ছবির URL" value={form.howItWorks?.flowchartImage || ""} onChange={(e) => updateHowItWorks("flowchartImage", e.target.value)} className={inputClass} />
-                  </div>
-                  {form.howItWorks?.flowchartImage && <img src={form.howItWorks.flowchartImage} alt="Flowchart" className="max-h-40 rounded-xl object-cover border mt-2" />}
-                </div>
-              </div>
-
-              <button disabled={busy} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "যেভাবে কাজ করে সংরক্ষণ"}
-              </button>
-            </form>
-          )}
-
-          {/* 6. TESTIMONIALS */}
-          {!loading && section === "testimonials" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-800">৭. মানুষের অভিজ্ঞতা ও রিভিউ</h2>
-                  <p className="mt-1 text-gray-600 text-sm">উপকারভোগী বা স্বেচ্ছাসেবকদের অভিজ্ঞতা, বক্তব্য ও ছবি পরিচালনা করুন।</p>
-                </div>
-                <button type="button" onClick={addTestimonial} className="rounded-xl bg-primary/10 border border-primary px-4 py-2 font-semibold text-primary hover:bg-primary/20 text-sm">
-                  + নতুন রিভিউ যোগ করুন
-                </button>
-              </div>
-
-              <label className="block font-semibold">সেকশনের শিরোনাম
-                <input className={inputClass} value={form.testimonials?.title || "মানুষের অভিজ্ঞতা"} onChange={(e) => setForm((c) => ({ ...c, testimonials: { ...(c.testimonials || {}), title: e.target.value } }))} />
-              </label>
-
-              <div className="space-y-4">
-                {testimonialItems.map((item, index) => (
-                  <article key={item.id || index} className="space-y-3 rounded-2xl border border-gray-200 p-4 bg-gray-50/50">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <span className="font-bold text-sm text-gray-700">রিভিউ #{index + 1}</span>
-                      {testimonialItems.length > 1 && (
-                        <button type="button" onClick={() => removeTestimonial(index)} className="text-xs text-red-600 hover:underline">
-                          মুছে ফেলুন
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <label className="block text-xs font-semibold">নাম
-                        <input className={inputClass} value={item.name || ""} onChange={(e) => updateTestimonial(index, "name", e.target.value)} />
-                      </label>
-                      <label className="block text-xs font-semibold">ভূমিকা (যেমন: উপকারভোগী / স্বেচ্ছাসেবক)
-                        <input className={inputClass} value={item.role || ""} onChange={(e) => updateTestimonial(index, "role", e.target.value)} />
-                      </label>
-                      <label className="block text-xs font-semibold">স্থান বা জেলা
-                        <input className={inputClass} value={item.location || ""} onChange={(e) => updateTestimonial(index, "location", e.target.value)} />
-                      </label>
-                    </div>
-
-                    <label className="block text-xs font-semibold">রিভিউ শিরোনাম
-                      <input className={inputClass} value={item.title || ""} onChange={(e) => updateTestimonial(index, "title", e.target.value)} />
-                    </label>
-
-                    <label className="block text-xs font-semibold">অভিজ্ঞতার বক্তব্য
-                      <textarea rows="2" className={inputClass} value={item.message || ""} onChange={(e) => updateTestimonial(index, "message", e.target.value)} />
-                    </label>
-
-                    <div className="flex items-center gap-3">
-                      <img src={item.image || "https://i.ibb.co.com/XZdP5hF/2023-05-15-1.jpg"} alt={item.name} className="h-12 w-12 rounded-full object-cover border" />
-                      <input type="text" placeholder="ছবির URL" value={item.image || ""} onChange={(e) => updateTestimonial(index, "image", e.target.value)} className={inputClass} />
-                    </div>
-                  </article>
-                ))}
-              </div>
-
-              <button disabled={busy} onClick={(e) => saveBranding(e, "অভিজ্ঞতা ও রিভিউ স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "রিভিউ সংরক্ষণ"}
-              </button>
-            </div>
-          )}
-
-          {/* 7. FAQS */}
-          {!loading && section === "faqs" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-800">৮. সাধারণ জিজ্ঞাসা (FAQ)</h2>
-                  <p className="mt-1 text-gray-600 text-sm">সাধারণ জিজ্ঞাসার প্রশ্ন ও উত্তরসমূহ সম্পাদনা করুন বা নতুন প্রশ্ন যুক্ত করুন।</p>
-                </div>
-                <button type="button" onClick={addFaq} className="rounded-xl bg-primary/10 border border-primary px-4 py-2 font-semibold text-primary hover:bg-primary/20 text-sm">
-                  + নতুন প্রশ্ন-উত্তর যোগ করুন
-                </button>
-              </div>
-
-              <label className="block font-semibold">সেকশনের শিরোনাম
-                <input className={inputClass} value={form.faqs?.title || "সাধারণ জিজ্ঞাসা"} onChange={(e) => setForm((c) => ({ ...c, faqs: { ...(c.faqs || {}), title: e.target.value } }))} />
-              </label>
-
-              <div className="space-y-4">
-                {faqItems.map((item, index) => (
-                  <article key={item.id || index} className="space-y-2 rounded-2xl border border-gray-200 p-4 bg-gray-50/50">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <span className="font-bold text-sm text-primary">প্রশ্ন #{index + 1}</span>
-                      {faqItems.length > 1 && (
-                        <button type="button" onClick={() => removeFaq(index)} className="text-xs text-red-600 hover:underline">
-                          মুছে ফেলুন
-                        </button>
-                      )}
-                    </div>
-                    <label className="block text-xs font-semibold">প্রশ্ন
-                      <input className={inputClass} value={item.question || ""} onChange={(e) => updateFaq(index, "question", e.target.value)} />
-                    </label>
-                    <label className="block text-xs font-semibold">উত্তর
-                      <textarea rows="3" className={inputClass} value={item.answer || ""} onChange={(e) => updateFaq(index, "answer", e.target.value)} />
-                    </label>
-                  </article>
-                ))}
-              </div>
-
-              <button disabled={busy} onClick={(e) => saveBranding(e, "সাধারণ জিজ্ঞাসা স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "সাধারণ জিজ্ঞাসা সংরক্ষণ"}
-              </button>
-            </div>
-          )}
-
-          {/* 8. CONTACT & SOCIAL */}
-          {!loading && section === "contact" && (
-            <form onSubmit={(e) => saveBranding(e, "যোগাযোগ ও সোশ্যাল মিডিয়ার তথ্য স্থায়ীভাবে সংরক্ষণ করা হয়েছে।")} className="space-y-5">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">৯. যোগাযোগ, মোবাইল ব্যাংকিং ও সোশ্যাল লিংক</h2>
-                <p className="mt-1 text-gray-600 text-sm">অফিসিয়াল ইমেইল, হেল্পলাইন, বিকাশ/নগদ/রকেট নম্বর, ঠিকানা এবং সোশ্যাল মিডিয়া লিংক পরিবর্তন করুন।</p>
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">অফিসিয়াল যোগাযোগের তথ্য</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">অফিসিয়াল ইমেইল
-                    <input type="email" className={inputClass} value={contact.email || ""} onChange={(e) => updateContact("email", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">হেল্পলাইন / অনুদান নম্বর
-                    <input className={inputClass} value={contact.phone || ""} onChange={(e) => updateContact("phone", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold sm:col-span-2">ঠিকানা
-                    <input className={inputClass} value={contact.address || ""} onChange={(e) => updateContact("address", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">দ্রুত লিংক শিরোনাম
-                    <input className={inputClass} value={contact.quickLinksTitle || ""} onChange={(e) => updateContact("quickLinksTitle", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">যোগাযোগ অংশের শিরোনাম
-                    <input className={inputClass} value={contact.contactInfoTitle || ""} onChange={(e) => updateContact("contactInfoTitle", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">হেল্পলাইন লেবেল
-                    <input className={inputClass} value={contact.helplineLabel || ""} onChange={(e) => updateContact("helplineLabel", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">ফুটারের কপিরাইট লেখা
-                    <input className={inputClass} value={contact.copyrightText || ""} onChange={(e) => updateContact("copyrightText", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold sm:col-span-2">ব্যাংক হিসাবের তথ্য
-                    <textarea rows="2" className={inputClass} value={contact.bankDetails || ""} onChange={(e) => updateContact("bankDetails", e.target.value)} />
-                  </label>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">মোবাইল ব্যাংকিং অ্যাকাউন্ট নম্বর</h3>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <label className="block text-sm font-semibold">বিকাশ নম্বর (Personal)
-                    <input className={inputClass} value={contact.bkashNumber || ""} onChange={(e) => updateContact("bkashNumber", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">নগদ নম্বর (Personal)
-                    <input className={inputClass} value={contact.nagadNumber || ""} onChange={(e) => updateContact("nagadNumber", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">রকেট নম্বর (Personal)
-                    <input className={inputClass} value={contact.rocketNumber || ""} onChange={(e) => updateContact("rocketNumber", e.target.value)} />
-                  </label>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 p-5 bg-gray-50/50 space-y-4">
-                <h3 className="font-bold text-lg text-primary">সোশ্যাল মিডিয়া ও ফুটার লিংক</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">Facebook পেজ লিংক
-                    <input className={inputClass} placeholder="https://facebook.com/..." value={contact.facebookUrl || ""} onChange={(e) => updateContact("facebookUrl", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">Twitter / X লিংক
-                    <input className={inputClass} placeholder="https://x.com/..." value={contact.twitterUrl || ""} onChange={(e) => updateContact("twitterUrl", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">Instagram প্রোফাইল লিংক
-                    <input className={inputClass} placeholder="https://instagram.com/..." value={contact.instagramUrl || ""} onChange={(e) => updateContact("instagramUrl", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold">YouTube চ্যানেল লিংক
-                    <input className={inputClass} placeholder="https://youtube.com/..." value={contact.youtubeUrl || ""} onChange={(e) => updateContact("youtubeUrl", e.target.value)} />
-                  </label>
-                  <label className="block text-sm font-semibold sm:col-span-2">LinkedIn লিংক
-                    <input className={inputClass} placeholder="https://linkedin.com/..." value={contact.linkedinUrl || ""} onChange={(e) => updateContact("linkedinUrl", e.target.value)} />
-                  </label>
-                </div>
-                <label className="block text-sm font-semibold">ফুটারের সংক্ষিপ্ত পরিচিতি
-                  <textarea rows="2" className={inputClass} value={contact.footerDescription || ""} onChange={(e) => updateContact("footerDescription", e.target.value)} />
-                </label>
-                <div className="rounded-xl border border-gray-200 p-4 bg-white space-y-4">
-                  <h4 className="font-semibold text-gray-800">যোগাযোগ পাতার ফর্ম ও লেবেল</h4>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {[["headerTitle", "যোগাযোগ পাতার শিরোনাম"], ["headerSubtitle", "যোগাযোগ পাতার উপশিরোনাম"], ["formTitle", "ফর্মের শিরোনাম"], ["formSubtitle", "ফর্মের বিবরণ"], ["nameLabel", "নামের লেবেল"], ["namePlaceholder", "নামের placeholder"], ["emailLabel", "ইমেইলের লেবেল"], ["emailPlaceholder", "ইমেইল placeholder"], ["messageLabel", "বার্তার লেবেল"], ["messagePlaceholder", "বার্তা placeholder"], ["submitButtonText", "ফর্ম বোতামের লেখা"], ["successMessage", "সফলতার বার্তা"], ["contactDetailsTitle", "যোগাযোগ তথ্যের শিরোনাম"], ["contactDetailsSubtitle", "যোগাযোগ তথ্যের বিবরণ"], ["donationHelpLabel", "অনুদান/হেল্পলাইন লেবেল"], ["officialEmailLabel", "অফিসিয়াল ইমেইল লেবেল"], ["addressLabel", "ঠিকানার লেবেল"], ["mobileBankingTitle", "মোবাইল ব্যাংকিং শিরোনাম"], ["bkashLabel", "বিকাশ লেবেল"], ["nagadLabel", "নগদ লেবেল"], ["rocketLabel", "রকেট লেবেল"]].map(([key, label]) => (
-                      <label key={key} className="block text-sm font-semibold">{label}
-                        <input className={inputClass} value={contact[key] || ""} onChange={(e) => updateContact(key, e.target.value)} />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <button disabled={busy} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "যোগাযোগ ও সোশ্যাল তথ্য সংরক্ষণ"}
-              </button>
-            </form>
-          )}
-
-          {/* 9. CAMPAIGNS */}
-          {!loading && section === "campaigns" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-800">৯. কার্যক্রমের তথ্য ও ছবি</h2>
-                  <p className="mt-1 text-gray-600 text-sm">কার্যক্রম কার্ডের ছবি, লেখা, বিভাগ, লক্ষ্যমাত্রা ও অগ্রগতি সম্পাদনা করুন বা নতুন কার্যক্রম যোগ করুন।</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCampaignList((list) => [...list, {
-                    id: Math.max(0, ...list.map((item) => Number(item.id) || 0)) + 1,
-                    title: "নতুন কার্যক্রম",
-                    image: "",
-                    description: "",
-                    secondary_description: "",
-                    division: "ঢাকা",
-                    status: "চলমান",
-                    current_funds: 0,
-                    goal: 0,
-                    progress: 0,
-                    contactInfo: contact.email || "alahsanfoundationbangladesh@gmail.com",
-                  }])}
-                  className="rounded-xl bg-primary/10 border border-primary px-4 py-2 font-semibold text-primary hover:bg-primary/20 text-sm"
-                >
-                  + নতুন কার্যক্রম যোগ করুন
-                </button>
-              </div>
-
-              {campaignList.map((campaign, index) => (
-                <article key={campaign.id || index} className="space-y-4 rounded-2xl border border-gray-200 p-4 sm:p-5 bg-gray-50/50">
-                  <div className="flex items-center justify-between gap-3 border-b pb-2">
-                    <h3 className="text-lg font-bold text-gray-800">কার্যক্রম {index + 1}</h3>
-                    {campaignList.length > 1 && (
-                      <button type="button" onClick={() => removeCampaign(index)} className="rounded-lg border border-red-200 px-3 py-1 text-xs text-red-600 hover:bg-red-50">
-                        কার্যক্রম মুছুন
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-[200px_1fr]">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <img src={campaign.image || "https://i.ibb.co.com/hFKT7MM/pexels-photo-6995106.webp"} alt={campaign.title} className="h-36 w-full rounded-lg bg-gray-100 object-cover border" />
-                      <label className="mt-2 block text-xs font-semibold">ছবি আপলোড
-                        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => handleImage(e, (value) => updateCampaign(index, "image", value))} className="mt-1 block w-full text-xs" />
-                      </label>
-                      <label className="mt-2 block text-xs font-semibold">ছবির URL
-                        <input className={inputClass} placeholder="https://..." value={campaign.image || ""} onChange={(e) => updateCampaign(index, "image", e.target.value)} />
-                      </label>
+                      <label className="text-xs font-semibold text-gray-600">শিরোনাম</label>
+                      <input
+                        type="text"
+                        value={slide.heading || ""}
+                        onChange={(e) => {
+                          const updated = [...form.heroSlides];
+                          updated[idx] = { ...slide, heading: e.target.value };
+                          setForm({ ...form, heroSlides: updated });
+                        }}
+                        className={inputClass}
+                      />
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="block text-sm font-semibold">কার্যক্রমের নাম
-                        <input className={inputClass} maxLength="140" value={campaign.title || ""} onChange={(e) => updateCampaign(index, "title", e.target.value)} />
-                      </label>
-                      <label className="block text-sm font-semibold">বিভাগ
-                        <input className={inputClass} maxLength="60" value={campaign.division || ""} onChange={(e) => updateCampaign(index, "division", e.target.value)} />
-                      </label>
-                      <label className="block text-sm font-semibold sm:col-span-2">কার্ডের সংক্ষিপ্ত বিবরণ
-                        <textarea rows="3" maxLength="2500" className={inputClass} value={campaign.description || ""} onChange={(e) => updateCampaign(index, "description", e.target.value)} />
-                      </label>
-                      <label className="block text-sm font-semibold sm:col-span-2">বিস্তারিত বিবরণ
-                        <textarea rows="4" maxLength="4000" className={inputClass} value={campaign.secondary_description || ""} onChange={(e) => updateCampaign(index, "secondary_description", e.target.value)} />
-                      </label>
-                      <label className="block text-sm font-semibold">অনুদানের লক্ষ্য (টাকা)
-                        <input type="number" min="0" className={inputClass} value={campaign.goal ?? 0} onChange={(e) => updateCampaign(index, "goal", Number(e.target.value))} />
-                      </label>
-                      <label className="block text-sm font-semibold">সংগৃহীত তহবিল (টাকা)
-                        <input type="number" min="0" className={inputClass} value={campaign.current_funds ?? 0} onChange={(e) => updateCampaign(index, "current_funds", Number(e.target.value))} />
-                      </label>
-                      <label className="block text-sm font-semibold">অবস্থা
-                        <select className={inputClass} value={["Active", "active", "চলমান"].includes(campaign.status) ? "চলমান" : campaign.status || "চলমান"} onChange={(e) => updateCampaign(index, "status", e.target.value)}>
-                          <option value="চলমান">চলমান</option>
-                          <option value="সম্পন্ন">সম্পন্ন</option>
-                          <option value="স্থগিত">স্থগিত</option>
-                        </select>
-                      </label>
-                      <label className="block text-sm font-semibold">যোগাযোগের ইমেইল
-                        <input type="email" className={inputClass} value={campaign.contactInfo || ""} onChange={(e) => updateCampaign(index, "contactInfo", e.target.value)} />
-                      </label>
-                    </div>
-                  </div>
-                </article>
-              ))}
-
-              <button disabled={busy || !campaignList.length} onClick={saveCampaignImages} className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow hover:opacity-90 disabled:opacity-60">
-                {busy ? "সংরক্ষণ হচ্ছে…" : "কার্যক্রম ও ছবি সংরক্ষণ"}
-              </button>
-            </div>
-          )}
-
-          {/* 10. DONATIONS */}
-          {!loading && section === "donations" && (
-            <div className="space-y-5">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-800">১০. অনুদান যাচাই ও রসিদ</h2>
-                    <p className="mt-1 text-gray-600 text-sm">TrxID যাচাই করুন। অনুমোদনের পর স্বয়ংক্রিয় রসিদ ইমেইল যাবে।</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowEmailConfigModal(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20"
-                  >
-                    ⚙️ ইমেইল সেটিংস {emailConfigStatus.configured ? "হালনাগাদ" : "সেট করুন"}
-                  </button>
-                </div>
-              </div>
-
-              {/* Email Gateway Status Banner */}
-              {!emailConfigStatus.configured ? (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <strong className="block font-semibold">⚠️ ইনভয়েস ইমেইল সার্ভিস এখনো কনফিগার করা হয়নি</strong>
-                      <p className="text-xs text-amber-800 mt-1">
-                        অনুমোদনের পর গ্রাহককে স্বয়ংক্রিয় রসিদ পাঠাতে Resend API Key ও From Email প্রয়োজন। অ্যাডমিন প্যানেল থেকে অথবা Vercel Environment Variables-এ সেট করতে পারেন।
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowEmailConfigModal(true)}
-                      className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-amber-700"
-                    >
-                      এখনই সেট করুন
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-green-200 bg-green-50/70 px-4 py-2.5 text-xs text-green-900 flex items-center justify-between">
-                  <span>✅ স্বয়ংক্রিয় ইনভয়েস ইমেইল সক্রিয় ({emailConfigStatus.sender})</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowEmailConfigModal(true)}
-                    className="underline text-green-800 hover:text-green-950 font-medium"
-                  >
-                    পরিবর্তন
-                  </button>
-                </div>
-              )}
-
-              {/* Email Config Modal */}
-              {showEmailConfigModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-                  <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border">
-                    <div className="flex items-center justify-between border-b pb-3">
-                      <h3 className="text-lg font-bold text-gray-800">স্বয়ংক্রিয় ইনভয়েস ইমেইল কনফিগারেশন</h3>
-                      <button
-                        type="button"
-                        onClick={() => setShowEmailConfigModal(false)}
-                        className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    <form onSubmit={saveEmailConfig} className="space-y-4 pt-4">
-                      <p className="text-xs text-gray-600">
-                        এখানে Resend API Key ও অনুমোদিত প্রেরক ইমেইল বসালে সরাসরি ক্লাউড ডেটাবেসে সংরক্ষিত হবে এবং সাথে সাথে ইনভয়েস ইমেইল পাঠানো শুরু হবে।
-                      </p>
-                      <label className="block text-xs font-semibold text-gray-700">
-                        Resend API Key
-                        <input
-                          type="password"
-                          placeholder="re_xxxxxxxxxxxxxxxxx"
-                          className={inputClass}
-                          value={emailForm.apiKey}
-                          onChange={(e) => setEmailForm({ ...emailForm, apiKey: e.target.value })}
-                        />
-                      </label>
-                      <label className="block text-xs font-semibold text-gray-700">
-                        প্রেরক ইমেইল (From Email)
+                      <label className="text-xs font-semibold text-gray-600">বাটন লেবেল ও লিংক</label>
+                      <div className="flex gap-2">
                         <input
                           type="text"
-                          placeholder="যেমন: donation@alahsanfoundation.org অথবা onboarding@resend.dev"
+                          value={slide.buttonLabel || ""}
+                          placeholder="বাটন টেক্সট"
+                          onChange={(e) => {
+                            const updated = [...form.heroSlides];
+                            updated[idx] = { ...slide, buttonLabel: e.target.value };
+                            setForm({ ...form, heroSlides: updated });
+                          }}
                           className={inputClass}
-                          value={emailForm.fromEmail}
-                          onChange={(e) => setEmailForm({ ...emailForm, fromEmail: e.target.value })}
                         />
-                      </label>
-                      <div className="flex justify-end gap-2 pt-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowEmailConfigModal(false)}
-                          className="rounded-lg border px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50"
-                        >
-                          বাতিল
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={busy}
-                          className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
-                        >
-                          {busy ? "সংরক্ষণ হচ্ছে…" : "সংরক্ষণ করুন"}
-                        </button>
+                        <input
+                          type="text"
+                          value={slide.buttonLink || ""}
+                          placeholder="/namaz"
+                          onChange={(e) => {
+                            const updated = [...form.heroSlides];
+                            updated[idx] = { ...slide, buttonLink: e.target.value };
+                            setForm({ ...form, heroSlides: updated });
+                          }}
+                          className={inputClass}
+                        />
                       </div>
-                    </form>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600">বিবরণ</label>
+                    <textarea
+                      rows={2}
+                      value={slide.description || ""}
+                      onChange={(e) => {
+                        const updated = [...form.heroSlides];
+                        updated[idx] = { ...slide, description: e.target.value };
+                        setForm({ ...form, heroSlides: updated });
+                      }}
+                      className={inputClass}
+                    />
                   </div>
                 </div>
-              )}
-
-              {pendingDonations.length === 0 && (
-                <p className="rounded-xl bg-gray-50 p-5 text-gray-600 text-sm">যাচাইয়ের অপেক্ষায় কোনো অনুদান নেই।</p>
-              )}
-
-              {pendingDonations.map((donation) => (
-                <article key={donation.id} className="rounded-xl border border-amber-200 bg-amber-50/40 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="font-bold text-gray-900">{donation.name} · {money(donation.amount)}</h3>
-                      <p className="text-sm text-gray-600">{donation.email} · {donation.phone}</p>
-                      <p className="mt-2 text-sm">
-                        মাধ্যম: {{ bKash: "বিকাশ", Nagad: "নগদ", Rocket: "রকেট" }[donation.method] || donation.method} · TrxID: <code className="font-bold bg-white px-2 py-0.5 rounded border">{donation.trxId}</code>
-                      </p>
-                      <p className="text-sm text-gray-700">কার্যক্রম: {donation.campaignTitle || "সাধারণ অনুদান"}</p>
-                      <p className="text-xs text-gray-400 mt-1">{new Date(donation.createdAt).toLocaleString("bn-BD")}</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button disabled={busy} onClick={() => verifyDonation(donation.id, "verify-donation")} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60">
-                        যাচাই ও অনুমোদন
-                      </button>
-                      <button disabled={busy} onClick={() => verifyDonation(donation.id, "reject-donation")} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60">
-                        বাতিল
-                      </button>
-                    </div>
-                  </div>
-                </article>
               ))}
-
-              <h3 className="pt-4 text-lg font-bold text-gray-800 border-t">অনুদানের ইতিহাস ও ইমেইল অবস্থা</h3>
-              {approvedDonations.length === 0 && donations.every((d) => d.status === "pending") && (
-                <p className="text-sm text-gray-500">অনুমোদিত অনুদানের ইতিহাস এখনো নেই।</p>
-              )}
-
-              {donations.filter((d) => d.status !== "pending").map((donation) => {
-                const emailStatus = donation.emailStatus || "unknown";
-                return (
-                  <article key={donation.id} className="space-y-2 rounded-xl border border-gray-200 p-4 bg-gray-50/50">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <strong>{donation.name} · {money(donation.amount)}</strong>
-                        <p className="text-sm text-gray-600">{donation.email} · TrxID: {donation.trxId}</p>
-                        <p className="text-xs text-gray-500">
-                          {donation.status === "approved" ? "অনুমোদিত" : "বাতিল"}
-                          {donation.invoiceNumber ? ` · রসিদ ${donation.invoiceNumber}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="text-right">
-                          <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
-                            emailStatus === "sent" ? "bg-green-100 text-green-800" : emailStatus === "failed" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"
-                          }`}>
-                            {emailStatusText(emailStatus)}
-                          </span>
-                          {emailStatus === "failed" && donation.emailError && (
-                            <p className="mt-1 text-[11px] text-red-600 max-w-xs">{donation.emailError}</p>
-                          )}
-                        </div>
-                        {donation.status === "approved" && emailStatus !== "sent" && (
-                          <button disabled={busy} onClick={() => resendReceipt(donation)} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60">
-                            রসিদ পুনরায় পাঠান
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
             </div>
-          )}
 
-          {/* 11. EXPENSES */}
-          {!loading && section === "expenses" && (
-            <div className="space-y-5">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">১১. আয়-ব্যয়ের হিসাব (লেজার)</h2>
-                <p className="mt-1 text-gray-600 text-sm">যাচাইকৃত অনুদানকে তহবিল আয় হিসেবে গণনা করা হয়। মাঠপর্যায়ের প্রতিটি ব্যয় ভাউচার এখানে নথিভুক্ত করুন।</p>
-              </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : "স্লাইডার সংরক্ষণ করুন"}
+            </button>
+          </form>
+        )}
 
-              <form onSubmit={submitExpense} className="grid gap-3 rounded-xl bg-gray-50 p-4 border md:grid-cols-2">
-                <label className="text-sm font-semibold">ব্যয়ের বিবরণ বা খাত
-                  <input required placeholder="যেমন: ১০০টি কম্বল ক্রয়" className={inputClass} value={newExpense.title} onChange={(e) => setNewExpense({ ...newExpense, title: e.target.value })} />
-                </label>
-                <label className="text-sm font-semibold">বিভাগ / প্রকল্প
-                  <input placeholder="যেমন: কুড়িগ্রাম বিতরণ প্রকল্প" className={inputClass} value={newExpense.category} onChange={(e) => setNewExpense({ ...newExpense, category: e.target.value })} />
-                </label>
-                <label className="text-sm font-semibold">টাকার পরিমাণ
-                  <input required type="number" min="1" className={inputClass} value={newExpense.amount} onChange={(e) => setNewExpense({ ...newExpense, amount: e.target.value })} />
-                </label>
-                <label className="text-sm font-semibold">নোট / ভাউচার নম্বর
-                  <input className={inputClass} value={newExpense.note} onChange={(e) => setNewExpense({ ...newExpense, note: e.target.value })} />
-                </label>
-                <button disabled={busy} className="rounded-xl bg-primary px-5 py-3 font-semibold text-white md:col-span-2 shadow hover:opacity-90 disabled:opacity-60">
-                  + ব্যয় সংরক্ষণ করুন
-                </button>
-              </form>
+        {/* Tab 4: Team */}
+        {section === "team" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">৪. উদ্যোক্তা ও নির্বাহী টিম</h2>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl bg-green-50 p-4 border border-green-200">
-                  <p className="text-xs text-gray-500">মোট সংগৃহীত অনুদান</p>
-                  <p className="text-xl font-bold text-green-700 mt-1">{money(totals.received)}</p>
-                </div>
-                <div className="rounded-xl bg-rose-50 p-4 border border-rose-200">
-                  <p className="text-xs text-gray-500">মোট বিতরণ বা ব্যয়</p>
-                  <p className="text-xl font-bold text-rose-700 mt-1">{money(totals.spent)}</p>
-                </div>
-              </div>
-
-              <div className="divide-y border rounded-xl overflow-hidden">
-                {expenses.length === 0 && <p className="p-4 text-center text-sm text-gray-500">কোনো ব্যয়ের রেকর্ড এখনো নেই।</p>}
-                {expenses.map((expense) => (
-                  <div key={expense.id} className="flex justify-between items-center p-3 hover:bg-gray-50">
-                    <div>
-                      <p className="font-semibold text-gray-800 text-sm">{expense.title}</p>
-                      <p className="text-xs text-gray-500">{expense.category} {expense.note ? `· ${expense.note}` : ""} · {new Date(expense.createdAt).toLocaleDateString("bn-BD")}</p>
-                    </div>
-                    <strong className="text-rose-600 font-bold text-sm">-{money(expense.amount)}</strong>
+            <div className="space-y-4">
+              {((form.about?.teamMembers || form.teamMembers) || []).map((m, idx) => (
+                <div key={m.id || idx} className="p-4 border border-gray-200 rounded-xl grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600">নাম</label>
+                    <input
+                      type="text"
+                      value={m.name || ""}
+                      onChange={(e) => {
+                        const members = [...((form.about?.teamMembers || form.teamMembers) || [])];
+                        members[idx] = { ...m, name: e.target.value };
+                        updateNested("about", "teamMembers", members);
+                      }}
+                      className={inputClass}
+                    />
                   </div>
-                ))}
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600">পদবি</label>
+                    <input
+                      type="text"
+                      value={m.role || ""}
+                      onChange={(e) => {
+                        const members = [...((form.about?.teamMembers || form.teamMembers) || [])];
+                        members[idx] = { ...m, role: e.target.value };
+                        updateNested("about", "teamMembers", members);
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600">বায়ো / বিবরণ</label>
+                    <input
+                      type="text"
+                      value={m.bio || ""}
+                      onChange={(e) => {
+                        const members = [...((form.about?.teamMembers || form.teamMembers) || [])];
+                        members[idx] = { ...m, bio: e.target.value };
+                        updateNested("about", "teamMembers", members);
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : "টিম তথ্য সংরক্ষণ করুন"}
+            </button>
+          </form>
+        )}
+
+        {/* Tab 5: About Page */}
+        {section === "about" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">৫. আমাদের সম্পর্কে পাতা</h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-gray-600">হেডার শিরোনাম</label>
+                <input
+                  type="text"
+                  value={form.about?.headerTitle || ""}
+                  onChange={(e) => updateNested("about", "headerTitle", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">হেডার সাবটাইটেল</label>
+                <input
+                  type="text"
+                  value={form.about?.headerSubtitle || ""}
+                  onChange={(e) => updateNested("about", "headerSubtitle", e.target.value)}
+                  className={inputClass}
+                />
               </div>
             </div>
-          )}
-        </section>
+
+            <div>
+              <label className="text-xs font-semibold text-gray-600">মিশন ও লক্ষ্য শিরোনাম</label>
+              <input
+                type="text"
+                value={form.about?.missionTitle || ""}
+                onChange={(e) => updateNested("about", "missionTitle", e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-gray-600">মিশন ও বৈশিষ্ট্যের বিবরণ (বুলেট পয়েন্টসহ)</label>
+              <textarea
+                rows={6}
+                value={form.about?.missionText1 || ""}
+                onChange={(e) => updateNested("about", "missionText1", e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-gray-600">আমাদের স্বপ্ন (Vision)</label>
+              <textarea
+                rows={3}
+                value={form.about?.visionText || ""}
+                onChange={(e) => updateNested("about", "visionText", e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : "সম্পর্কে পাতা সংরক্ষণ করুন"}
+            </button>
+          </form>
+        )}
+
+        {/* Tab 6: How It Works & Divisions */}
+        {section === "howItWorks" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">৬. যেভাবে কাজ করে ও পোর্টাল ফিচার</h2>
+
+            <div>
+              <label className="text-xs font-semibold text-gray-600">সেকশন শিরোনাম</label>
+              <input
+                type="text"
+                value={form.howItWorks?.title || ""}
+                onChange={(e) => updateNested("howItWorks", "title", e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="space-y-4">
+              {(form.howItWorks?.steps || []).map((step, idx) => (
+                <div key={step.id || idx} className="p-4 border border-gray-200 rounded-xl grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600">ধাপ #{idx + 1} শিরোনাম</label>
+                    <input
+                      type="text"
+                      value={step.title || ""}
+                      onChange={(e) => {
+                        const steps = [...(form.howItWorks?.steps || [])];
+                        steps[idx] = { ...step, title: e.target.value };
+                        updateNested("howItWorks", "steps", steps);
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="text-xs font-semibold text-gray-600">বিবরণ</label>
+                    <input
+                      type="text"
+                      value={step.description || ""}
+                      onChange={(e) => {
+                        const steps = [...(form.howItWorks?.steps || [])];
+                        steps[idx] = { ...step, description: e.target.value };
+                        updateNested("howItWorks", "steps", steps);
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : "ফিচার তথ্য সংরক্ষণ করুন"}
+            </button>
+          </form>
+        )}
+
+        {/* Tab 7: Testimonials */}
+        {section === "testimonials" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">৭. ব্যবহারকারীদের অভিজ্ঞতা ও রিভিউ</h2>
+
+            <div className="space-y-4">
+              {(form.testimonials?.items || []).map((item, idx) => (
+                <div key={item.id || idx} className="p-4 border border-gray-200 rounded-xl space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-gray-600">নাম</label>
+                      <input
+                        type="text"
+                        value={item.name || ""}
+                        onChange={(e) => {
+                          const items = [...(form.testimonials?.items || [])];
+                          items[idx] = { ...item, name: e.target.value };
+                          updateNested("testimonials", "items", items);
+                        }}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-gray-600">ভূমিকা / অবস্থান</label>
+                      <input
+                        type="text"
+                        value={item.role || ""}
+                        onChange={(e) => {
+                          const items = [...(form.testimonials?.items || [])];
+                          items[idx] = { ...item, role: e.target.value };
+                          updateNested("testimonials", "items", items);
+                        }}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-gray-600">শহর</label>
+                      <input
+                        type="text"
+                        value={item.location || ""}
+                        onChange={(e) => {
+                          const items = [...(form.testimonials?.items || [])];
+                          items[idx] = { ...item, location: e.target.value };
+                          updateNested("testimonials", "items", items);
+                        }}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600">মতামত</label>
+                    <textarea
+                      rows={2}
+                      value={item.message || ""}
+                      onChange={(e) => {
+                        const items = [...(form.testimonials?.items || [])];
+                        items[idx] = { ...item, message: e.target.value };
+                        updateNested("testimonials", "items", items);
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : "রিভিউ সংরক্ষণ করুন"}
+            </button>
+          </form>
+        )}
+
+        {/* Tab 8: FAQs */}
+        {section === "faqs" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">৮. সাধারণ জিজ্ঞাসা (FAQ)</h2>
+
+            <div className="space-y-4">
+              {(form.faqs?.items || []).map((faq, idx) => (
+                <div key={faq.id || idx} className="p-4 border border-gray-200 rounded-xl space-y-3">
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600">প্রশ্ন #{idx + 1}</label>
+                    <input
+                      type="text"
+                      value={faq.question || ""}
+                      onChange={(e) => {
+                        const items = [...(form.faqs?.items || [])];
+                        items[idx] = { ...faq, question: e.target.value };
+                        updateNested("faqs", "items", items);
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600">উত্তর</label>
+                    <textarea
+                      rows={2}
+                      value={faq.answer || ""}
+                      onChange={(e) => {
+                        const items = [...(form.faqs?.items || [])];
+                        items[idx] = { ...faq, answer: e.target.value };
+                        updateNested("faqs", "items", items);
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : "জিজ্ঞাসা সংরক্ষণ করুন"}
+            </button>
+          </form>
+        )}
+
+        {/* Tab 9: Contact */}
+        {section === "contact" && (
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">৯. যোগাযোগ ও সোশ্যাল লিংক</h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-gray-600">হেল্পলাইন ফোন নম্বর</label>
+                <input
+                  type="text"
+                  value={form.contact?.phone || ""}
+                  onChange={(e) => updateNested("contact", "phone", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">ইমেইল</label>
+                <input
+                  type="email"
+                  value={form.contact?.email || ""}
+                  onChange={(e) => updateNested("contact", "email", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">ঠিকানা</label>
+                <input
+                  type="text"
+                  value={form.contact?.address || ""}
+                  onChange={(e) => updateNested("contact", "address", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">কপিরাইট টেক্সট</label>
+                <input
+                  type="text"
+                  value={form.contact?.copyrightText || ""}
+                  onChange={(e) => updateNested("contact", "copyrightText", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Facebook URL</label>
+                <input
+                  type="url"
+                  value={form.contact?.facebookUrl || ""}
+                  onChange={(e) => updateNested("contact", "facebookUrl", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Twitter (X) URL</label>
+                <input
+                  type="url"
+                  value={form.contact?.twitterUrl || ""}
+                  onChange={(e) => updateNested("contact", "twitterUrl", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Instagram URL</label>
+                <input
+                  type="url"
+                  value={form.contact?.instagramUrl || ""}
+                  onChange={(e) => updateNested("contact", "instagramUrl", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn bg-primary text-white px-8 rounded-xl"
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : "যোগাযোগ তথ্য সংরক্ষণ করুন"}
+            </button>
+          </form>
+        )}
+
+        {/* Tab 10: Namaz Admin Quick Console */}
+        {section === "namazAdmin" && (
+          <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <h2 className="text-xl font-bold text-gray-900">১০. নামাজ পোর্টাল নিয়ন্ত্রণ ও টুলস</h2>
+            <p className="text-gray-600 text-sm">
+              নামাজ পোর্টালের সম্পূর্ণ ডেডিকেটেড অ্যাডমিন কনসোল থেকে ঘোষণা, পুশ নোটিফিকেশন, সিস্টেম অডিট ও সময়সূচির সেটিংস পরিচালনা করুন।
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+              <Link
+                to="/namaz/admin"
+                className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 transition flex flex-col justify-between"
+              >
+                <div>
+                  <FaUserShield className="text-2xl text-emerald-700 mb-2" />
+                  <h3 className="font-bold text-emerald-950">সুপার অ্যাডমিন ড্যাশবোর্ড</h3>
+                  <p className="text-xs text-emerald-800 mt-1">ঘোষণা, সিস্টেম লগ এবং সামগ্রিক পরিসংখ্যান।</p>
+                </div>
+                <span className="text-xs font-semibold text-emerald-700 mt-4 inline-flex items-center gap-1">
+                  কনসোল খুলুন →
+                </span>
+              </Link>
+
+              <Link
+                to="/namaz"
+                className="p-5 rounded-2xl bg-blue-50 border border-blue-100 hover:bg-blue-100 transition flex flex-col justify-between"
+              >
+                <div>
+                  <FaClock className="text-2xl text-blue-700 mb-2" />
+                  <h3 className="font-bold text-blue-950">আজকের সময়সূচি</h3>
+                  <p className="text-xs text-blue-800 mt-1">চলমান ওয়াক্ত, পরবর্তী ওয়াক্ত এবং সময় কাউন্টডাউন।</p>
+                </div>
+                <span className="text-xs font-semibold text-blue-700 mt-4 inline-flex items-center gap-1">
+                  পরীক্ষা করুন →
+                </span>
+              </Link>
+
+              <Link
+                to="/namaz/qibla"
+                className="p-5 rounded-2xl bg-amber-50 border border-amber-100 hover:bg-amber-100 transition flex flex-col justify-between"
+              >
+                <div>
+                  <FaCompass className="text-2xl text-amber-700 mb-2" />
+                  <h3 className="font-bold text-amber-950">কিবলা কম্পাস</h3>
+                  <p className="text-xs text-amber-800 mt-1">কাবার দিক ও দূরত্বের লাইভ হিসাব যাচাই।</p>
+                </div>
+                <span className="text-xs font-semibold text-amber-700 mt-4 inline-flex items-center gap-1">
+                  কিবলা দেখুন →
+                </span>
+              </Link>
+
+              <Link
+                to="/namaz/notifications"
+                className="p-5 rounded-2xl bg-purple-50 border border-purple-100 hover:bg-purple-100 transition flex flex-col justify-between"
+              >
+                <div>
+                  <FaBell className="text-2xl text-purple-700 mb-2" />
+                  <h3 className="font-bold text-purple-950">রিমাইন্ডার ও পুশ</h3>
+                  <p className="text-xs text-purple-800 mt-1">ব্রাউজার পুশ ও ইমেইল নোটিফিকেশন চ্যানেল।</p>
+                </div>
+                <span className="text-xs font-semibold text-purple-700 mt-4 inline-flex items-center gap-1">
+                  রিমাইন্ডার দেখুন →
+                </span>
+              </Link>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );

@@ -7,10 +7,26 @@ export const DEFAULT_SLIDES = [
   {
     id: 1,
     image: "/slide-1.webp",
-    heading: "আল-আহসান ফাউন্ডেশন বাংলাদেশ",
-    description: "খাদ্যদব্র পেয়ে পরিবারগুলোতে ছড়িয়ে পড়ছে আশার আলো।",
-    buttonLabel: "এখনই অনুদান দিন",
-    buttonLink: "/donate",
+    heading: "আল-আহসান নামাজ পোর্টাল",
+    description: "দৈনন্দিন ৫ ওয়াক্ত নামাজের নির্ভুল সময়সূচি, কিবলা দিকদর্শন, ট্র্যাকার ও ওয়াক্তের রিমাইন্ডার।",
+    buttonLabel: "আজকের নামাজের সময়সূচি",
+    buttonLink: "/namaz",
+  },
+  {
+    id: 2,
+    image: "/slide-1.webp",
+    heading: "নির্ভুল কিবলা কম্পাস ও দিকদর্শন",
+    description: "আপনার অবস্থান থেকে সরাসরি কাবার দিক ও দূরত্বের সঠিক হিসাব জানুন।",
+    buttonLabel: "কিবলা দেখুন",
+    buttonLink: "/namaz/qibla",
+  },
+  {
+    id: 3,
+    image: "/slide-1.webp",
+    heading: "ব্যক্তিগত নামাজ ট্র্যাকার ও রিমাইন্ডার",
+    description: "দৈনন্দিন নামাজ আদায়ের হিসাব রাখুন এবং সময়মতো নোটিফিকেশন পেয়ে ওয়াক্তমতো নামাজ আদায় করুন।",
+    buttonLabel: "নামাজ ট্র্যাকার ব্যবহার করুন",
+    buttonLink: "/namaz/tracker",
   },
 ];
 
@@ -26,97 +42,97 @@ export const DEFAULT_TEAM = [
 
 export const DEFAULT_ABOUT = {
   headerTitle: "আমাদের সম্পর্কে",
-  headerSubtitle: "আমাদের লক্ষ্য, স্বপ্ন এবং এই উদ্যোগের পেছনের মানুষদের সম্পর্কে জানুন।",
-  missionTitle: "আমাদের লক্ষ্য",
-  missionText1: "আল-আহসান ফাউন্ডেশন বাংলাদেশ হলো একটি অলাভজনক ও জনকল্যাণমূলক সংস্থা, যার মূল লক্ষ্য মানবতার সেবা করা এবং সুবিধাবঞ্চিত মানুষের জীবনমান উন্নয়নে কাজ করা।\n\n• অসহায় ও সুবিধাবঞ্চিতদের পাশে দাঁড়ানো: এতিম, অবহেলিত ও দরিদ্র মানুষের মৌলিক অধিকার নিশ্চিত করা এবং তাদের আত্মমর্যাদা রক্ষা করা।\n• শিক্ষা ও মানবিক সহায়তা: দরিদ্র শিক্ষার্থীদের শিক্ষা সহায়তা দেওয়া, অসহায়দের খাদ্য ও শীতবস্ত্র বিতরণ, চিকিৎসা সেবা প্রদান, বিশুদ্ধ পানির ব্যবস্থা এবং দুর্যোগে জরুরি ত্রাণ কার্যক্রম পরিচালনা করা।\n• ডিজিটাল ও প্রযুক্তিগত উদ্যোগ: আধুনিক প্রযুক্তি ও এআই সহায়ক প্ল্যাটফর্ম ব্যবহার করে মানুষের দৈনন্দিন কাজ, শিক্ষা ও গবেষণাকে আরও সহজতর করা।",
-  missionText2: "আমরা বিশ্বাস করি, সহমর্মিতা ও সম্মিলিত উদ্যোগ মানুষের জীবনে ইতিবাচক পরিবর্তন আনে। শিক্ষা, স্বাস্থ্যসেবা কিংবা নিত্যপ্রয়োজনীয় সহায়তা—প্রতিটি অবদানই মূল্যবান।",
+  headerSubtitle: "আল-আহসান নামাজ পোর্টালের লক্ষ্য, সেবা ও এর পেছনের উদ্দেশ্য সম্পর্কে জানুন।",
+  missionTitle: "আমাদের লক্ষ্য ও বৈশিষ্ট্য",
+  missionText1: "আল-আহসান নামাজ পোর্টাল হলো একটি সমন্বিত ও নির্ভরযোগ্য ডিজিটাল ইসলামিক প্ল্যাটফর্ম, যার মূল লক্ষ্য মুসলিমদের দৈনন্দিন ইবাদত ও নামাজের সময়নিষ্ঠতা সহজতর করা।\n\n• নির্ভুল নামাজের সময়সূচি: জিপিএস ও ভৌগোলিক অবস্থানের ভিত্তিতে বাংলাদেশসহ সারা বিশ্বের যেকোনো প্রান্তের নামাজের সুনির্দিষ্ট সময় প্রদান।\n• আধুনিক টুলস ও ট্র্যাকার: কিবলা কম্পাস, মাসিক নামাজের ক্যালেন্ডার এবং ব্যক্তিগত নামাজ ট্র্যাকিং ও সাপ্তাহিক বিশ্লেষণ সুবিধা।\n• ওয়াক্তের রিমাইন্ডার ও নোটিফিকেশন: প্রতিটি ওয়াক্তের আগে পুশ নোটিফিকেশন ও ইমেইল অ্যালার্টের মাধ্যমে সময়মতো জামাত ও নামাজ আদায়ে সহায়তা করা।\n• ধর্মীয় জ্ঞান ও ক্যালেন্ডার: হিজরি তারিখ সমন্বয়, সেহরি ও ইফতারের সময়সূচি এবং ইসলামিক গুরুত্বপূর্ণ দিনসমূহের তথ্য।",
+  missionText2: "আমরা বিশ্বাস করি, আধুনিক প্রযুক্তির সঠিক ব্যবহারে দৈনন্দিন ইবাদতের ব্যবস্থাপনা আরও সহজ, সুশৃঙ্খল ও সুন্দর করা সম্ভব।",
   missionImage: "https://i.ibb.co.com/hFKT7MM/pexels-photo-6995106.webp",
   visionTitle: "আমাদের স্বপ্ন",
-  visionText: "এমন একটি সমাজ গড়ে তোলা, যেখানে প্রত্যেকে প্রয়োজনীয় সহায়তা ও এগিয়ে যাওয়ার সুযোগ পায়। মানুষের মধ্যে দান, সহমর্মিতা এবং টেকসই উন্নয়নের মনোভাব ছড়িয়ে দেওয়াই আমাদের স্বপ্ন।",
-  ctaTitle: "আজই আমাদের সঙ্গে যুক্ত হোন",
-  ctaSubtitle: "এই উদ্যোগের অংশ হয়ে মানুষের জীবনে ইতিবাচক পরিবর্তন আনুন।",
-  ctaButtonText: "অংশ নিন",
-  ctaButtonLink: "/donate",
+  visionText: "এমন একটি সমন্বিত প্ল্যাটফর্ম যা প্রতিটি মুসলিমের দৈনন্দিন সঙ্গী হয়ে উঠবে এবং ইবাদতের সময়নিষ্ঠতা রক্ষায় ডিজিটাল মাধ্যম হিসেবে নির্ভরযোগ্য ভূমিকা পালন করবে।",
+  ctaTitle: "আজই নামাজ পোর্টালে যুক্ত হোন",
+  ctaSubtitle: "সময়মতো নামাজ আদায় ও ইবাদতের ধারাবাহিকতা রক্ষা করতে আমাদের বিভিন্ন সেবা ব্যবহার করুন।",
+  ctaButtonText: "নামাজ পোর্টাল দেখুন",
+  ctaButtonLink: "/namaz",
   teamSectionTitle: "আমাদের দলের সঙ্গে পরিচিত হোন",
   teamMembers: DEFAULT_TEAM,
 };
 
 export const DEFAULT_HOW_IT_WORKS = {
-  title: "যেভাবে কাজ করে",
+  title: "পোর্টালের প্রধান বৈশিষ্ট্যসমূহ",
   steps: [
     {
       id: 1,
       stepNumber: "১",
-      title: "কার্যক্রম দেখুন",
-      description: "আপনার এলাকার চলমান অনুদান কার্যক্রম দেখুন এবং কীভাবে সহায়তা করবেন জানুন।",
+      title: "অবস্থান নির্ধারণ",
+      description: "জিপিএস অথবা শহরের নাম নির্বাচন করে আপনার সঠিক অবস্থান সেট করুন।",
     },
     {
       id: 2,
       stepNumber: "২",
-      title: "অনুদানের সামগ্রী বেছে নিন",
-      description: "অনুদানের জন্য কম্বল, জ্যাকেট ও সোয়েটারের মতো শীতবস্ত্র বেছে নিন।",
+      title: "নির্ভুল সময়সূচি",
+      description: "ফজর, জোহর, আসর, মাগরিব ও এশার ওয়াক্ত এবং সাহরি-ইফতারের সময় জানুন।",
     },
     {
       id: 3,
       stepNumber: "৩",
-      title: "অনুদান ফর্ম পূরণ করুন",
-      description: "আপনার কাছ থেকে সংগ্রহের ঠিকানা জানান অথবা নিকটস্থ জমাদানের স্থান খুঁজুন।",
+      title: "কিবলা কম্পাস",
+      description: "স্মার্ট কম্পাসের সাহায্যে তাৎক্ষণিকভাবে সঠিক কিবলার দিক ও দূরত্ব নির্ণয় করুন।",
     },
     {
       id: 4,
       stepNumber: "৪",
-      title: "উষ্ণতা ছড়িয়ে দিন",
-      description: "স্বেচ্ছাসেবীরা অনুদান প্রয়োজনীয় মানুষের কাছে পৌঁছে দেবেন।",
+      title: "ট্র্যাকার ও রিমাইন্ডার",
+      description: "প্রতি ওয়াক্তের আগে নোটিফিকেশন পান এবং ব্যক্তিগত ট্র্যাকিং সংরক্ষণ করুন।",
     },
   ],
-  divisionsTitle: "কার্যক্রমের বিভাগ",
-  divisionsSubtitle: "বর্তমানে আমরা নিচের বিভাগগুলোতে কাজ করছি:",
+  divisionsTitle: "সমগ্র বাংলাদেশে সেবা",
+  divisionsSubtitle: "দেশের সকল বিভাগ ও জেলায় সুনির্দিষ্ট স্থানীয় সময়সূচি:",
   divisions: "ঢাকা, চট্টগ্রাম, সিলেট, খুলনা, রাজশাহী, বরিশাল, রংপুর, ময়মনসিংহ",
   flowchartImage: "/flowchart-bangla.svg",
 };
 
 export const DEFAULT_TESTIMONIALS = {
-  title: "মানুষের অভিজ্ঞতা",
+  title: "ব্যবহারকারীদের অভিজ্ঞতা",
   items: [
     {
       id: 1,
-      name: "আব্দুল জব্বার আল নাহিদ",
-      role: "উপকারভোগী",
+      name: "মুহাম্মদ আব্দুল্লাহ",
+      role: "নিয়মিত ব্যবহারকারী",
       image: "https://i.ibb.co.com/XZdP5hF/2023-05-15-1.jpg",
       message:
-        "শীতের সবচেয়ে কঠিন সময়ে আমরা জ্যাকেট ও কম্বল পেয়েছি। এই সহায়তা আমাদের পরিবারকে উষ্ণতা ও স্বস্তি দিয়েছে। আপনাদের সদয় উদ্যোগের জন্য ধন্যবাদ!",
-      location: "সিলেট",
-      title: "শীতকালীন সহায়তা বিতরণ",
+        "আল-আহসান নামাজ পোর্টালের কিবলা কম্পাস এবং নির্ভুল ওয়াক্তের সময়সূচি আমার দৈনন্দিন কাজে দারুণ সহায়ক হয়েছে। বিশেষ করে ট্র্যাকার ফিচারটি চমৎকার।",
+      location: "ঢাকা",
+      title: "নির্ভুল সময় ও চমৎকার ট্র্যাকার",
     },
     {
       id: 2,
-      name: "রহিম উদ্দিন",
-      role: "স্বেচ্ছাসেবক",
+      name: "তানভীর হাসান",
+      role: "ব্যবহারকারী",
       image: "https://i.ibb.co.com/931fDV3/pexels-photo-749091.webp",
       message:
-        "খুলনায় কম্বল বিতরণের অভিজ্ঞতা আমার মনে থাকবে। মানুষের আনন্দ ও কৃতজ্ঞতা দেখে সব পরিশ্রম সার্থক মনে হয়েছে।",
-      location: "খুলনা",
-      title: "শীতকালীন সহায়তায় হাসি",
+        "ভ্রমণের সময় কিবলা ঠিক করা এবং স্থানীয় নামাজের সময়সূচি জানার জন্য এই পোর্টালটি অত্যন্ত নির্ভরযোগ্য। নোটিফিকেশন সিস্টেমটিও নিখুঁত।",
+      location: "সিলেট",
+      title: "ভ্রমণে কিবলা ও সময়সূচির নির্ভরতা",
     },
     {
       id: 3,
-      name: "আয়েশা খাতুন",
-      role: "উপকারভোগী",
-      image: "https://i.ibb.co.com/tZc6dPW/pexels-1844773-3426975.webp",
+      name: "মাহমুদুল হক",
+      role: "ব্যবহারকারী",
+      image: "https://i.ibb.co.com/B67Ggd1/pexels-photo-7562076.webp",
       message:
-        "এই উদ্যোগের সহায়তায় শীতের কঠিন সময়ে আমার সন্তানেরা উষ্ণ ও নিরাপদ ছিল। এমন সহায়তার জন্য আমরা কৃতজ্ঞ।",
-      location: "ঢাকা",
-      title: "পরিবারের পাশে উষ্ণ সহায়তা",
+        "মাসিক নামাজের ক্যালেন্ডার এবং প্রিন্ট সুবিধাটি আমাদের স্থানীয় মসজিদের মুসল্লিদের সাথে শেয়ার করতে খুব সাহায্য করে।",
+      location: "চট্টগ্রাম",
+      title: "মাসিক ক্যালেন্ডারের সহজ প্রিন্ট",
     },
     {
       id: 4,
-      name: "করিম আলী",
-      role: "স্বেচ্ছাসেবক",
-      image: "https://i.ibb.co.com/B67Ggd1/pexels-photo-7562076.webp",
+      name: "শফিকুল ইসলাম",
+      role: "ব্যবহারকারী",
+      image: "https://i.ibb.co.com/tZc6dPW/pexels-1844773-3426975.webp",
       message:
-        "এমন মানবিক কাজে যুক্ত হতে পেরে আমি আনন্দিত। কঠিন সময়ে চট্টগ্রামের মানুষের পাশে দাঁড়িয়ে সমাজকে ফিরিয়ে দেওয়ার মূল্য বুঝেছি।",
-      location: "চট্টগ্রাম",
-      title: "চট্টগ্রামে মানুষের পাশে",
+        "হানাফি ও শাফেয়ি আসরের ওয়াক্ত নির্ধারণের সুযোগ থাকায় যেকেউ নিজের পদ্ধতি অনুযায়ী সঠিক সময়ে নামাজ আদায় করতে পারে।",
+      location: "রাজশাহী",
+      title: "সহজ সেটিংস ও পদ্ধতি নির্বাচন",
     },
   ],
 };
@@ -126,94 +142,75 @@ export const DEFAULT_FAQS = {
   items: [
     {
       id: 1,
-      question: "আপনাদের কার্যক্রম কীভাবে কাজ করে?",
-      answer: "কার্যক্রমের তালিকা থেকে আপনার পছন্দের উদ্যোগ বেছে নিন। অর্থ অনুদানের ক্ষেত্রে বিকাশ, নগদ বা রকেটে টাকা পাঠিয়ে TrxID জমা দিন; সামগ্রী দিতে চাইলে কার্যক্রমের পাতায় বিস্তারিত দেখুন।",
+      question: "নামাজের সময়সূচি কীভাবে হিসাব করা হয়?",
+      answer: "নামাজের সময়সূচি আন্তর্জাতিকভাবে স্বীকৃত adhan জ্যোতির্বিজ্ঞান লাইব্রেরি ও ইসলামিক ফাউন্ডেশন বাংলাদেশের হিসাবপদ্ধতি সমন্বয় করে সূক্ষ্মভাবে গণনা করা হয়।",
     },
     {
       id: 2,
-      question: "এই প্ল্যাটফর্ম ব্যবহার করতে কি কোনো ফি লাগে?",
-      answer: "ওয়েবসাইটে কার্যক্রম দেখা ও অনুদানের তথ্য জমা দিতে কোনো সেবা ফি নেই। মোবাইল আর্থিক সেবাদাতার নিজস্ব লেনদেন ফি প্রযোজ্য হতে পারে।",
+      question: "কিবলা কম্পাস ব্যবহারের জন্য কি কোনো বিশেষ সেন্সর প্রয়োজন?",
+      answer: "স্মার্টফোনের ম্যাগনেটোমিটার সেন্সরের সাহায্যে কিবলা কম্পাস কাজ করে। সেন্সর না থাকলে মানচিত্রে সরাসরি কিবলার দিক ও কোণ প্রদর্শিত হয়।",
     },
     {
       id: 3,
-      question: "সহায়তা প্রয়োজন হলে কী করব?",
-      answer: "কোনো সহায়তা লাগলে যোগাযোগ পাতায় দেওয়া ইমেইল বা ফোন নম্বরে আমাদের সঙ্গে যোগাযোগ করুন।",
+      question: "নামাজ ট্র্যাকার ব্যবহার করতে কি অ্যাকাউন্ট খোলা বাধ্যতামূলক?",
+      answer: "গেস্ট হিসেবে আপনি নামাজের সময় ও কিবলা দেখতে পারবেন। তবে ট্র্যাকিং ডাটা ও ব্যক্তিগত স্ট্রিক সংরক্ষণ করতে বিনামূল্যে নিবন্ধন করতে পারেন।",
     },
     {
       id: 4,
-      question: "অনুরোধ জমা দেওয়ার পর কি বাতিল করা যাবে?",
-      answer: "অনুদানের তথ্য জমা দেওয়ার পর তা যাচাইয়ের আগে সংশোধন বা বাতিলের অনুরোধ করতে আমাদের সঙ্গে যোগাযোগ করুন। যাচাই হয়ে গেলে অনুদানের রসিদ তৈরি হতে পারে।",
+      question: "ওয়াক্তের রিমাইন্ডার বা নোটিফিকেশন কীভাবে চালু করব?",
+      answer: "রিমাইন্ডার পাতা থেকে ব্রাউজার পুশ নোটিফিকেশন অথবা ইমেইল রিমাইন্ডার চালু করতে পারেন। ওয়াক্তের কত মিনিট আগে নোটিফিকেশন চান তাও নির্ধারণ করা যায়।",
     },
     {
       id: 5,
-      question: "আপনারা কী ধরনের সহায়তা দেন?",
-      answer: "আমরা শীতবস্ত্র বিতরণ, মানবিক সহায়তা এবং অনুদান কার্যক্রম পরিচালনা করি। চলমান কার্যক্রমের পাতায় বর্তমান উদ্যোগগুলো দেখুন।",
+      question: "হানাফি ও শাফেয়ি আসরের ওয়াক্ত পরিবর্তন করা যায় কি?",
+      answer: "হ্যাঁ, সেটিংস ও লোকেশন পাতা থেকে আসরের হিসাব পদ্ধতি (হানাফি অথবা শাফেয়ি) খুব সহজেই পছন্দ অনুযায়ী পরিবর্তন করা যায়।",
     },
   ],
 };
 
 export const DEFAULT_CONTACT = {
   headerTitle: "যোগাযোগ",
-  headerSubtitle: "আপনার প্রশ্ন বা মতামত জানাতে আমাদের সঙ্গে যোগাযোগ করুন।",
+  headerSubtitle: "আপনার যেকোনো প্রশ্ন, পরামর্শ বা মতামত জানাতে আমাদের সঙ্গে যোগাযোগ করুন।",
   formTitle: "যোগাযোগ করুন",
-  formSubtitle: "নিচের ফর্মে আপনার বার্তা লিখুন, আমরা যোগাযোগ করার চেষ্টা করব।",
+  formSubtitle: "নিচের ফর্মে আপনার বার্তা লিখুন, আমরা দ্রুত যোগাযোগ করার চেষ্টা করব।",
   phone: "+৮৮০ ১৩১২৫১৫৬৪৩",
   email: "alahsanfoundationbangladesh@gmail.com",
   address: "বাংলাদেশ",
-  ctaTitle: "আজই আমাদের সঙ্গে যুক্ত হোন",
-  ctaSubtitle: "এই উদ্যোগের অংশ হয়ে মানুষের জীবনে ইতিবাচক পরিবর্তন আনুন।",
-  ctaButtonText: "অংশ নিন",
-  ctaButtonLink: "/donate",
+  ctaTitle: "আজই নামাজ পোর্টালে যুক্ত হোন",
+  ctaSubtitle: "সময়মতো নামাজ আদায় ও ইবাদতের ধারাবাহিকতা রক্ষা করতে আমাদের টুলস ব্যবহার করুন।",
+  ctaButtonText: "নামাজ পোর্টাল দেখুন",
+  ctaButtonLink: "/namaz",
   facebookUrl: "https://www.facebook.com/abnahidagency",
   twitterUrl: "https://twitter.com/xahid_420",
   instagramUrl: "https://www.instagram.com/abnahidseo",
   youtubeUrl: "",
   linkedinUrl: "",
-  footerDescription: "মানবিক সহায়তা ও শীতবস্ত্র বিতরণের মাধ্যমে মানুষের পাশে দাঁড়াই। আমাদের উদ্যোগে যুক্ত হোন।",
+  footerDescription: "আল-আহসান নামাজ পোর্টাল — দৈনন্দিন নামাজের নির্ভুল সময়সূচি, কিবলা দিকনির্দেশনা, নামাজ ট্র্যাকার ও ওয়াক্তের রিমাইন্ডার সুবিধা।",
   quickLinksTitle: "দ্রুত লিংক",
   contactInfoTitle: "যোগাযোগের ঠিকানা",
   helplineLabel: "হেল্পলাইন",
-  copyrightText: "কপিরাইট © 2026 · সর্বস্বত্ব সংরক্ষিত — আল আহসান ফাউন্ডেশন",
-  bkashNumber: "8801312515643",
-  nagadNumber: "8801312515643",
-  rocketNumber: "8801312515643",
-  bankDetails: "হিসাবের নাম: আল আহসান ফাউন্ডেশন, ব্যাংক: ইসলামী ব্যাংক বাংলাদেশ লিমিটেড",
+  copyrightText: "কপিরাইট © 2026 · সর্বস্বত্ব সংরক্ষিত — আল-আহসান নামাজ পোর্টাল",
 };
 
 export const DEFAULT_BRANDING = {
-  siteName: "আল আহসান ফাউন্ডেশন",
-  logo: "/Warm-Hearts-Initiative.png",
+  siteName: "আল-আহসান নামাজ পোর্টাল",
+  logo: "/namaz-icon-192.png",
   primaryColor: "#4A90E2",
-  overviewTitle: "আমাদের লক্ষ্য",
-  overview: "আল-আহসান ফাউন্ডেশন বাংলাদেশ হলো একটি অলাভজনক ও জনকল্যাণমূলক সংস্থা, যার মূল লক্ষ্য মানবতার সেবা করা এবং সুবিধাবঞ্চিত মানুষের জীবনমান উন্নয়নে কাজ করা।\n\n• অসহায় ও সুবিধাবঞ্চিতদের পাশে দাঁড়ানো: এতিম, অবহেলিত ও দরিদ্র মানুষের মৌলিক অধিকার নিশ্চিত করা এবং তাদের আত্মমর্যাদা রক্ষা করা।\n• শিক্ষা ও মানবিক সহায়তা: দরিদ্র শিক্ষার্থীদের শিক্ষা সহায়তা দেওয়া, অসহায়দের খাদ্য ও শীতবস্ত্র বিতরণ, চিকিৎসা সেবা প্রদান, বিশুদ্ধ পানির ব্যবস্থা এবং দুর্যোগে জরুরি ত্রাণ কার্যক্রম পরিচালনা করা।\n• ডিজিটাল ও প্রযুক্তিগত উদ্যোগ: আধুনিক প্রযুক্তি ও এআই সহায়ক প্ল্যাটফর্ম ব্যবহার করে মানুষের দৈনন্দিন কাজ, শিক্ষা ও গবেষণাকে আরও সহজতর করা।",
+  overviewTitle: "আমাদের লক্ষ্য ও বৈশিষ্ট্য",
+  overview: "আল-আহসান নামাজ পোর্টাল হলো একটি সমন্বিত ও নির্ভরযোগ্য ডিজিটাল ইসলামিক প্ল্যাটফর্ম, যার মূল লক্ষ্য মুসলিমদের দৈনন্দিন ইবাদত ও নামাজের সময়নিষ্ঠতা সহজতর করা।\n\n• নির্ভুল নামাজের সময়সূচি: জিপিএস ও ভৌগোলিক অবস্থানের ভিত্তিতে বাংলাদেশসহ সারা বিশ্বের যেকোনো প্রান্তের নামাজের সুনির্দিষ্ট সময় প্রদান।\n• আধুনিক টুলস ও ট্র্যাকার: কিবলা কম্পাস, মাসিক নামাজের ক্যালেন্ডার এবং ব্যক্তিগত নামাজ ট্র্যাকিং ও সাপ্তাহিক বিশ্লেষণ সুবিধা।\n• ওয়াক্তের রিমাইন্ডার ও নোটিফিকেশন: প্রতিটি ওয়াক্তের আগে পুশ নোটিফিকেশন ও ইমেইল অ্যালার্টের মাধ্যমে সময়মতো জামাত ও নামাজ আদায়ে সহায়তা করা।\n• ধর্মীয় জ্ঞান ও ক্যালেন্ডার: হিজরি তারিখ সমন্বয়, সেহরি ও ইফতারের সময়সূচি এবং ইসলামিক গুরুত্বপূর্ণ দিনসমূহের তথ্য।",
   overviewImage: "https://i.ibb.co.com/hFKT7MM/pexels-photo-6995106.webp",
-  overviewButtonText: "আমাদের কার্যক্রম দেখুন",
-  overviewButtonLink: "/campaigns",
+  overviewButtonText: "নামাজের সময়সূচি দেখুন",
+  overviewButtonLink: "/namaz",
   navHomeText: "হোম",
-  navCampaignsText: "আমাদের কার্যক্রম",
-  navDonateText: "অর্থ অনুদান",
-  navHowToHelpText: "কীভাবে সহায়তা করবেন",
+  navNamazText: "আজকের সময়",
+  navCalendarText: "ক্যালেন্ডার",
+  navQiblaText: "কিবলা",
+  navTrackerText: "ট্র্যাকার",
+  navRemindersText: "রিমাইন্ডার",
+  navSettingsText: "লোকেশন ও সেটিংস",
+  navFoundationText: "আমাদের ফাউন্ডেশন",
   navAboutText: "আমাদের সম্পর্কে",
   navContactText: "যোগাযোগ",
-  donatePageTagline: "নিরাপদ ও যাচাইকৃত অনুদান",
-  donatePageTitle: "অর্থ অনুদান দিন",
-  donatePageSubtitle: "বিকাশ, নগদ অথবা রকেট থেকে অর্থ পাঠিয়ে TrxID দিয়ে অনুদান জমা করুন।",
-  donateInstructionsTitle: "টাকা পাঠানোর নম্বর",
-  donateInstructionsText: "বিকাশ, নগদ বা রকেট থেকে নিচের নম্বরে টাকা পাঠান। সফল লেনদেনের পর পাওয়া TrxID ফর্মে দিন। অনুদান যাচাই না হওয়া পর্যন্ত এটি অপেক্ষমাণ থাকবে।",
-  campaignsPageTitle: "অনুদান কার্যক্রম",
-  campaignsPageSubtitle: "চলমান কার্যক্রমগুলো দেখুন এবং প্রয়োজনীয় শীতবস্ত্র ও অর্থ অনুদানের মাধ্যমে পাশে দাঁড়ান।",
-  itemDonationTitle: "সামগ্রী অনুদান দিন",
-  itemDonationButtonText: "অনুদানের তথ্য জমা দিন",
-  campaignOwner: {
-    name: "শামীম আহসান",
-    email: "abnahid24@gmail.com",
-    profile_picture: "https://i.ibb.co.com/XZdP5hF/2023-05-15-1.jpg",
-    bio: "আল আহসান ফাউন্ডেশনের প্রতিষ্ঠাতা ও প্রধান নির্বাহী। সুবিধাবঞ্চিত মানুষের পাশে দাঁড়াতে এই প্ল্যাটফর্মের প্রতিটি কার্যক্রমের দায়িত্বশীল তদারকি পরিচালনা করি।",
-    facebookUrl: "https://www.facebook.com/abnahidagency",
-    linkedinUrl: "https://www.linkedin.com/in/abnahid",
-    instagramUrl: "https://www.instagram.com/abnahidseo",
-    twitterUrl: "https://twitter.com/xahid_420",
-  },
   sliderAutoplayDelay: 5,
   heroSlides: DEFAULT_SLIDES,
   about: DEFAULT_ABOUT,
@@ -225,9 +222,6 @@ export const DEFAULT_BRANDING = {
 
 export const STORAGE_KEYS = {
   SETTINGS: "alahsan-branding-settings",
-  CAMPAIGNS: "alahsan-campaigns",
-  DONATIONS: "alahsan-donations",
-  EXPENSES: "alahsan-expenses",
 };
 
 const isPunctuationOnly = (str) => typeof str === "string" && /^[\s,.'"\-_।]*$/.test(str);
@@ -259,15 +253,22 @@ const mergeWithDefaults = (parsed) => {
     ? DEFAULT_ABOUT.missionImage
     : (parsed.about?.missionImage || DEFAULT_ABOUT.missionImage);
 
+  // If parsed contains legacy donation siteName, override with Namaz portal name
+  const safeSiteName =
+    !parsed.siteName || parsed.siteName.includes("ফাউন্ডেশন") && !parsed.siteName.includes("নামাজ")
+      ? DEFAULT_BRANDING.siteName
+      : parsed.siteName;
+
   return {
     ...DEFAULT_BRANDING,
     ...parsed,
+    siteName: safeSiteName,
     overviewTitle: safeOverviewTitle,
     overview: safeOverview,
     overviewImage: safeOverviewImage,
     overviewButtonText: parsed.overviewButtonText || DEFAULT_BRANDING.overviewButtonText,
     overviewButtonLink: parsed.overviewButtonLink || DEFAULT_BRANDING.overviewButtonLink,
-    heroSlides: Array.isArray(parsed.heroSlides) ? parsed.heroSlides : DEFAULT_SLIDES,
+    heroSlides: Array.isArray(parsed.heroSlides) && parsed.heroSlides.length > 0 ? parsed.heroSlides : DEFAULT_SLIDES,
     about: {
       ...DEFAULT_ABOUT,
       ...(parsed.about || {}),
@@ -297,16 +298,6 @@ const mergeWithDefaults = (parsed) => {
       ...DEFAULT_CONTACT,
       ...(parsed.contact || {}),
     },
-    campaignOwner: {
-      name: parsed.campaignOwner?.name || DEFAULT_BRANDING.campaignOwner.name,
-      email: parsed.campaignOwner?.email || DEFAULT_BRANDING.campaignOwner.email,
-      profile_picture: parsed.campaignOwner?.profile_picture || DEFAULT_BRANDING.campaignOwner.profile_picture,
-      bio: parsed.campaignOwner?.bio || DEFAULT_BRANDING.campaignOwner.bio,
-      facebookUrl: parsed.campaignOwner?.facebookUrl !== undefined ? parsed.campaignOwner.facebookUrl : DEFAULT_BRANDING.campaignOwner.facebookUrl,
-      linkedinUrl: parsed.campaignOwner?.linkedinUrl !== undefined ? parsed.campaignOwner.linkedinUrl : DEFAULT_BRANDING.campaignOwner.linkedinUrl,
-      instagramUrl: parsed.campaignOwner?.instagramUrl !== undefined ? parsed.campaignOwner.instagramUrl : DEFAULT_BRANDING.campaignOwner.instagramUrl,
-      twitterUrl: parsed.campaignOwner?.twitterUrl !== undefined ? parsed.campaignOwner.twitterUrl : DEFAULT_BRANDING.campaignOwner.twitterUrl,
-    },
   };
 };
 
@@ -334,48 +325,24 @@ const loadInitialSettings = () => {
   return DEFAULT_BRANDING;
 };
 
-const loadInitialCampaigns = () => {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.CAMPAIGNS);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
-    }
-  } catch (e) {
-    console.warn("Failed reading saved campaigns from storage:", e);
-  }
-  return null;
-};
-
 const BrandingContext = createContext(null);
 
 export function BrandingProvider({ children }) {
   const [settings, setSettings] = useState(loadInitialSettings);
-  const [campaigns, setCampaigns] = useState(loadInitialCampaigns);
   const [isInitialLoading, setIsInitialLoading] = useState(() => !hasCachedSettings());
 
   useEffect(() => {
     let active = true;
     let serverSettingsLoaded = false;
-    let serverCampaignsLoaded = false;
 
-    // Safety timeout: never let loading indicator block for more than 2.5s
     const safetyTimer = setTimeout(() => {
       if (active) setIsInitialLoading(false);
     }, 2500);
 
-    // localForage is only a fallback. A delayed local read must never overwrite
-    // the authoritative Supabase response when it arrives first.
     localforage.getItem(STORAGE_KEYS.SETTINGS).then((saved) => {
       if (active && !serverSettingsLoaded && saved && typeof saved === "object") {
         setSettings(mergeWithDefaults(saved));
       }
-    }).catch(() => {});
-    localforage.getItem(STORAGE_KEYS.CAMPAIGNS).then((saved) => {
-      if (active && !serverCampaignsLoaded && Array.isArray(saved)) setCampaigns(saved);
     }).catch(() => {});
 
     fetch(getApiUrl("public-settings"), { cache: "no-store" })
@@ -394,18 +361,6 @@ export function BrandingProvider({ children }) {
         if (active) setIsInitialLoading(false);
       });
 
-    fetch(getApiUrl("public-campaigns"), { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((value) => {
-        if (active && Array.isArray(value)) {
-          serverCampaignsLoaded = true;
-          setCampaigns(value);
-          try { localStorage.setItem(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(value)); } catch { /* ignore */ }
-          localforage.setItem(STORAGE_KEYS.CAMPAIGNS, value).catch(() => {});
-        }
-      })
-      .catch(() => {});
-
     return () => {
       active = false;
       clearTimeout(safetyTimer);
@@ -415,13 +370,12 @@ export function BrandingProvider({ children }) {
   useEffect(() => {
     document.documentElement.style.setProperty("--site-primary", settings.primaryColor || "#4A90E2");
     document.documentElement.lang = "bn";
-    document.title = settings.siteName || "আল আহসান ফাউন্ডেশন";
+    document.title = settings.siteName || "আল-আহসান নামাজ পোর্টাল";
   }, [settings.primaryColor, settings.siteName]);
 
   const saveSettings = async (next) => {
     const merged = mergeWithDefaults(next);
 
-    // Update immediately, then persist locally in both web storage options.
     setSettings(merged);
     try { localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged)); } catch (e) {
       console.warn("localStorage quota exceeded or error:", e);
@@ -430,7 +384,6 @@ export function BrandingProvider({ children }) {
       console.warn("IndexedDB save failed:", e);
     }
 
-    // Attempt server sync with authentication
     try {
       let token = "";
       let adminEmail = "alahsanfoundationbangladesh@gmail.com";
@@ -441,7 +394,7 @@ export function BrandingProvider({ children }) {
           if (sessionObj?.token) token = sessionObj.token;
           if (sessionObj?.email) adminEmail = sessionObj.email;
         }
-      } catch { /* ignore malformed local session cache */ }
+      } catch { /* ignore */ }
 
       const headers = { "Content-Type": "application/json" };
       if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -461,7 +414,6 @@ export function BrandingProvider({ children }) {
         throw new Error(errData?.error || `Server save failed with HTTP ${res.status}`);
       }
 
-      // Re-fetch to ensure canonical state from database is stored
       const verifyRes = await fetch(getApiUrl("public-settings"), { cache: "no-store" });
       if (verifyRes.ok) {
         const canonical = await verifyRes.json();
@@ -478,67 +430,13 @@ export function BrandingProvider({ children }) {
     }
   };
 
-  const saveCampaigns = async (next) => {
-    setCampaigns(next);
-    try {
-      localStorage.setItem(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(next));
-    } catch (e) {
-      console.warn("Failed writing campaigns to localStorage:", e);
-    }
-    try { await localforage.setItem(STORAGE_KEYS.CAMPAIGNS, next); } catch (e) {
-      console.warn("IndexedDB save failed for campaigns:", e);
-    }
-
-    try {
-      let token = "";
-      let adminEmail = "alahsanfoundationbangladesh@gmail.com";
-      try {
-        const sessionRaw = localStorage.getItem("ahf_user_session");
-        if (sessionRaw) {
-          const sessionObj = JSON.parse(sessionRaw);
-          if (sessionObj?.token) token = sessionObj.token;
-          if (sessionObj?.email) adminEmail = sessionObj.email;
-        }
-      } catch { /* ignore malformed local session cache */ }
-
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-
-      const res = await fetch(getApiUrl("save-campaigns"), {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          campaigns: next,
-          adminEmail,
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error || `Campaigns save failed with HTTP ${res.status}`);
-      }
-
-      const result = await res.json();
-      if (Array.isArray(result?.campaigns)) {
-        setCampaigns(result.campaigns);
-        try { localStorage.setItem(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(result.campaigns)); } catch { /* ignore */ }
-        localforage.setItem(STORAGE_KEYS.CAMPAIGNS, result.campaigns).catch(() => {});
-      }
-    } catch (err) {
-      console.error("Critical: Could not sync campaigns to server:", err);
-      throw err;
-    }
-  };
-
   const value = useMemo(
     () => ({
       settings,
       saveSettings,
-      campaigns,
-      saveCampaigns,
       isInitialLoading,
     }),
-    [settings, campaigns, isInitialLoading]
+    [settings, isInitialLoading]
   );
 
   if (isInitialLoading) {
@@ -552,7 +450,7 @@ export function BrandingProvider({ children }) {
             </svg>
           </div>
           <div className="text-center">
-            <h2 className="text-xl font-bold text-gray-900 tracking-tight">আল আহসান ফাউন্ডেশন</h2>
+            <h2 className="text-xl font-bold text-gray-900 tracking-tight">আল-আহসান নামাজ পোর্টাল</h2>
             <p className="text-xs text-gray-500 mt-1">তথ্য লোড হচ্ছে...</p>
           </div>
         </div>
