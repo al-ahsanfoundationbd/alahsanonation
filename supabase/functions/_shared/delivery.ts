@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import webpush from "npm:web-push@3.6.7";
 import { processJob } from "./notifyCore.js";
+import { signJamaatToken } from "./jamaatCore.js";
 import { healthLog, platformSettings } from "./server.ts";
 
 type Job = Record<string, any>;
@@ -36,6 +37,31 @@ export async function deliverDueJobs(db: SupabaseClient, { batch = 200 }: { batc
     db.from("profiles").select("id,email,is_active").in("id", userIds),
     db.from("push_subscriptions").select("*").in("user_id", userIds).eq("is_active", true),
   ]);
+  // Jamaat reminders: the user's switch and whether they already answered.
+  const jamaatJobs = jobs.filter((j) => j.kind === "jamaat_reminder");
+  const jamaatUsers = [...new Set(jamaatJobs.map((j) => j.user_id))];
+  const jamaatDates = [...new Set(jamaatJobs.map((j) => j.payload?.date).filter(Boolean))];
+  const [{ data: jamaatPrefs }, { data: answers }] = jamaatUsers.length
+    ? await Promise.all([
+      db.from("jamaat_preferences").select("user_id,enabled").in("user_id", jamaatUsers),
+      db.from("jamaat_responses").select("user_id,prayer_date,prayer").in("user_id", jamaatUsers).in("prayer_date", jamaatDates),
+    ])
+    : [{ data: [] }, { data: [] }];
+  const answered = new Set((answers || []).map((a: any) => `${a.user_id}|${a.prayer_date}|${a.prayer}`));
+  const actionSecret = Deno.env.get("JAMAAT_ACTION_SECRET") || Deno.env.get("CRON_SECRET") || "";
+  const respondFn = `${(Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "")}/functions/v1/jamaat-respond`;
+
+  /** Signed one-tap answer links for a jamaat reminder (valid until 6h after the jamaat). */
+  const jamaatVars = async (job: Job) => {
+    if (job.kind !== "jamaat_reminder" || !actionSecret) return {};
+    const p = job.payload || {};
+    const fields = { u: job.user_id, d: p.date, p: p.prayer, e: String(Math.floor(new Date(p.prayer_time).getTime() / 1000) + 6 * 3600) };
+    const sig = await signJamaatToken(fields, actionSecret);
+    const qs = new URLSearchParams({ ...fields, s: sig }).toString();
+    const base = `${siteUrl}/namaz/respond?${qs}`;
+    return { respond_url: base, going_url: `${base}&r=going`, later_url: `${base}&r=later`, prayed_url: `${base}&r=prayed`, _token: { ...fields, s: sig } };
+  };
+
   const verified = new Map<string, boolean>();
   for (const id of userIds) {
     const { data } = await db.auth.admin.getUserById(id);
@@ -64,7 +90,15 @@ export async function deliverDueJobs(db: SupabaseClient, { batch = 200 }: { batc
       if (!pushReady) return { ok: false, permanent: true, provider: "webpush", error: "VAPID keys not configured" };
       const devices = ctx.pushSubs || [];
       if (!devices.length) return { ok: false, permanent: true, provider: "webpush", error: "no active push devices" };
-      const payload = JSON.stringify({ title: msg.title, body: msg.body, url: msg.link, tag: job.idempotency_key });
+      const payload = JSON.stringify(job.kind === "jamaat_reminder" && msg.token
+        ? {
+          title: msg.title, body: msg.body, url: msg.link, tag: job.payload?.tag || job.idempotency_key, requireInteraction: true,
+          actions: job.payload?.language === "en"
+            ? [{ action: "going", title: "✅ Going to pray" }, { action: "later", title: "⏰ I'll pray later" }]
+            : [{ action: "going", title: "✅ নামাজে যাচ্ছি" }, { action: "later", title: "⏰ পরে পড়ব" }],
+          respond: { url: respondFn, body: msg.token },
+        }
+        : { title: msg.title, body: msg.body, url: msg.link, tag: job.idempotency_key });
       const logs: any[] = [];
       let anyOk = false, allGone = true;
       for (const s of devices) {
@@ -91,8 +125,11 @@ export async function deliverDueJobs(db: SupabaseClient, { batch = 200 }: { batc
     const profile = (profiles || []).find((p: any) => p.id === job.user_id);
     const outcome = await processJob(job, {
       templates: templates || [], emailTemplates: emailTemplates || [], manageUrl, send,
+      extraVars: jamaatVars,
       getContext: async () => ({ prefs, profile, global, email: profile?.email, emailVerified: verified.get(job.user_id),
-        pushSubs: (subs || []).filter((s: any) => s.user_id === job.user_id) }),
+        pushSubs: (subs || []).filter((s: any) => s.user_id === job.user_id),
+        jamaat: (jamaatPrefs || []).find((j: any) => j.user_id === job.user_id),
+        jamaatAnswered: answered.has(`${job.user_id}|${job.payload?.date}|${job.payload?.prayer}`) }),
     });
     await db.from("notification_jobs").update(outcome.update).eq("id", job.id);
     if (outcome.logs.length) {

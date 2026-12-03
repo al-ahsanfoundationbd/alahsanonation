@@ -156,5 +156,44 @@ do $$ declare n int; begin
   assert n = 0, 'job not claimed twice';
   raise notice 'PASS queue idempotency';
 end $$;
+-- ---------- Jamaat reminders: mosques public, preferences/answers private ----------
+reset role;
+insert into public.mosques (id, name, jamaat_times) values ('00000000-0000-0000-0000-0000000000a1', 'Baitul Test', '{"dhuhr":"13:30"}');
+insert into public.jamaat_preferences (user_id, enabled, mosque_id) values ('00000000-0000-0000-0000-00000000000a', true, '00000000-0000-0000-0000-0000000000a1');
+insert into public.jamaat_responses (user_id, prayer_date, prayer, response) values ('00000000-0000-0000-0000-00000000000a', '2026-12-03', 'dhuhr', 'going');
+select pg_temp.as_user(null);
+set role anon;
+do $$ begin
+  assert (select count(*) from public.mosques) = 1, 'anon reads active mosques';
+  raise notice 'PASS mosques public read';
+end $$;
+reset role;
+-- user B (plain user; A was promoted to admin earlier in this file)
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.jamaat_preferences) = 0, 'B cannot see A jamaat prefs';
+  assert (select count(*) from public.jamaat_responses) = 0, 'B cannot see A answers';
+  begin
+    insert into public.mosques (name) values ('evil mosque');
+    raise exception 'B should not create mosques';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.jamaat_responses (user_id, prayer_date, prayer, response) values ('00000000-0000-0000-0000-00000000000a', '2026-12-03', 'asr', 'going');
+    raise exception 'B should not answer for A';
+  exception when insufficient_privilege then null; end;
+  insert into public.jamaat_preferences (user_id, enabled, lead_minutes) values ('00000000-0000-0000-0000-00000000000b', true, 60);
+  assert (select count(*) from public.jamaat_preferences) = 1, 'B manages own jamaat prefs';
+  raise notice 'PASS jamaat privacy';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ff');
+set role authenticated;
+do $$ begin
+  insert into public.mosques (name, jamaat_times) values ('Admin mosque', '{"maghrib":"+5"}');
+  assert (select count(*) from public.mosques) = 2, 'admin manages mosques';
+  assert (select count(*) from public.jamaat_responses) = 0, 'admins do not see who prayed';
+  raise notice 'PASS jamaat admin';
+end $$;
 reset role;
 select 'ALL RLS TESTS PASSED' as result;

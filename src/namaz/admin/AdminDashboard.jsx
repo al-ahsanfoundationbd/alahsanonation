@@ -4,6 +4,8 @@ import { NavLink, Route, Routes } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useNamaz } from "../context/NamazContext";
 import { Button, Card, Field, Notice, SectionTitle, Toggle, inputCls } from "../components/ui";
+import { JAMAAT_KEYS, isValidJamaatSpec } from "../lib/jamaat";
+import { prayerLabel } from "../lib/format";
 
 const useL = () => { const { lang } = useNamaz(); return (bn, en) => (lang === "bn" ? bn : en); };
 const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
@@ -236,6 +238,66 @@ function Prayer() {
         </ul>
       </Card>
     </>
+  );
+}
+
+// ---------------------------------------------------------------- Mosques & jamaat times
+const EMPTY_MOSQUE = { name: "", area: "", note: "", jamaat_times: {} };
+function Mosques() {
+  const { supabase, lang } = useNamaz();
+  const L = useL();
+  const [rows, reload] = useRows("mosques", (q) => q.order("name"));
+  const [form, setForm] = useState(EMPTY_MOSQUE);
+  const [editing, setEditing] = useState(null);
+  const setTime = (k, v) => setForm((f) => ({ ...f, jamaat_times: { ...f.jamaat_times, [k]: v } }));
+  const submit = async (e) => {
+    e.preventDefault();
+    const times = Object.fromEntries(Object.entries(form.jamaat_times || {}).map(([k, v]) => [k, String(v || "").trim()]).filter(([, v]) => v));
+    const bad = Object.entries(times).find(([, v]) => !isValidJamaatSpec(v));
+    if (bad) return toast.error(L(`${prayerLabel(bad[0], lang)}: "13:30" বা "+10" ধরনে লিখুন`, `${prayerLabel(bad[0], lang)}: use "13:30" or "+10"`));
+    const row = { name: form.name.trim(), area: form.area.trim() || null, note: form.note.trim() || null, jamaat_times: times };
+    const { error } = editing
+      ? await supabase.from("mosques").update(row).eq("id", editing)
+      : await supabase.from("mosques").insert(row);
+    if (error) return toast.error(error.message);
+    toast.success("✓"); setForm(EMPTY_MOSQUE); setEditing(null); reload();
+  };
+  return (
+    <Card>
+      <SectionTitle>🕌 {L("মসজিদ ও জামাতের সময়", "Mosques & jamaat times")}</SectionTitle>
+      <p className="mb-3 text-xs text-gray-500">{L("ব্যবহারকারীরা এখান থেকে নিজের মসজিদ বেছে নেবেন, রিমাইন্ডার এই জামাতের সময় ধরে যাবে। সময় ২৪ ঘণ্টা ধরনে (১৩:৩০) অথবা \"+১০\" (ওয়াক্ত শুরুর ১০ মিনিট পর)।", "Users pick their mosque here and reminders follow these jamaat times. Use 24-hour time (13:30) or \"+10\" (10 minutes after the waqt begins).")}</p>
+      <form onSubmit={submit} className="space-y-3">
+        <div className="grid gap-2 sm:grid-cols-3">
+          <input required className={inputCls} placeholder={L("মসজিদের নাম", "Mosque name")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input className={inputCls} placeholder={L("এলাকা", "Area")} value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} />
+          <input className={inputCls} placeholder={L("নোট", "Note")} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {JAMAAT_KEYS.map((k) => (
+            <Field key={k} label={prayerLabel(k, lang)}>
+              <input className={inputCls} placeholder={k === "maghrib" ? "+5" : "13:30"} value={form.jamaat_times?.[k] || ""} onChange={(e) => setTime(k, e.target.value)} />
+            </Field>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <Button type="submit">{editing ? L("আপডেট", "Update") : L("যোগ করুন", "Add")}</Button>
+          {editing && <Button variant="outline" type="button" onClick={() => { setEditing(null); setForm(EMPTY_MOSQUE); }}>{L("বাতিল", "Cancel")}</Button>}
+        </div>
+      </form>
+      <ul className="mt-4 divide-y divide-gray-100 text-sm dark:divide-slate-700">
+        {rows.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-center gap-2 py-2">
+            <strong>{m.name}</strong>{m.area && <span className="text-gray-500">({m.area})</span>}
+            <span className="text-xs text-gray-600 dark:text-slate-300">{JAMAAT_KEYS.filter((k) => m.jamaat_times?.[k]).map((k) => `${prayerLabel(k, lang)} ${m.jamaat_times[k]}`).join(" · ")}</span>
+            <span className="ms-auto flex items-center gap-1">
+              <input type="checkbox" className="toggle toggle-primary toggle-sm" checked={m.is_active} aria-label="active" onChange={async (e) => { await supabase.from("mosques").update({ is_active: e.target.checked }).eq("id", m.id); reload(); }} />
+              <Button variant="ghost" className="!min-h-0" onClick={() => { setEditing(m.id); setForm({ name: m.name, area: m.area || "", note: m.note || "", jamaat_times: m.jamaat_times || {} }); }}>✎</Button>
+              <Button variant="ghost" className="!min-h-0 text-red-600" onClick={async () => { if (!confirm(L("মসজিদটি মুছে ফেলবেন?", "Delete this mosque?"))) return; await supabase.from("mosques").delete().eq("id", m.id); reload(); }}>✕</Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -472,7 +534,7 @@ const AdminDashboard = () => {
   const { t, isSuperAdmin } = useNamaz();
   const L = useL();
   const tabs = [
-    ["", L("সারসংক্ষেপ", "Overview")], ["users", L("ব্যবহারকারী", "Users")], ["prayer", L("নামাজ ও হিসাব", "Prayer & calculation")],
+    ["", L("সারসংক্ষেপ", "Overview")], ["users", L("ব্যবহারকারী", "Users")], ["prayer", L("নামাজ ও হিসাব", "Prayer & calculation")], ["mosques", L("মসজিদ ও জামাত", "Mosques & jamaat")],
     ["notifications", L("নোটিফিকেশন ও শিডিউলার", "Notifications & scheduler")], ["templates", L("টেমপ্লেট", "Templates")],
     ["announcements", L("ঘোষণা", "Announcements")], ["ramadan", L("রমজান", "Ramadan")], ["platform", L("প্ল্যাটফর্ম ও নিরাপত্তা", "Platform & security")],
   ];
@@ -492,6 +554,7 @@ const AdminDashboard = () => {
           <Route index element={<Overview />} />
           <Route path="users" element={<Users />} />
           <Route path="prayer" element={<Prayer />} />
+          <Route path="mosques" element={<Mosques />} />
           <Route path="notifications" element={<NotificationsAdmin />} />
           <Route path="templates" element={<Templates />} />
           <Route path="announcements" element={<Announcements />} />

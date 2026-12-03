@@ -12,20 +12,50 @@ self.addEventListener("push", (event) => {
     badge: "/namaz-icon-192.png",
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),
-    data: { url: data.url || "/namaz" },
+    requireInteraction: Boolean(data.requireInteraction),
+    actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : undefined,
+    data: { url: data.url || "/namaz", respond: data.respond || null },
   }));
 });
 
+const openUrl = async (target) => {
+  const url = new URL(target || "/namaz", self.location.origin).href;
+  const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const c of all) {
+    if (c.url.startsWith(self.location.origin + "/namaz") && "focus" in c) { c.navigate(url); return c.focus(); }
+  }
+  return self.clients.openWindow(url);
+};
+
 self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/namaz", self.location.origin).href;
-  event.waitUntil((async () => {
-    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of all) {
-      if (c.url.startsWith(self.location.origin + "/namaz") && "focus" in c) { c.navigate(url); return c.focus(); }
-    }
-    return self.clients.openWindow(url);
-  })());
+  const n = event.notification;
+  const data = n.data || {};
+  n.close();
+  // Jamaat reminder action buttons ("going" / "later"): answer without opening the app.
+  if (event.action && data.respond && data.respond.url) {
+    event.waitUntil((async () => {
+      try {
+        const res = await fetch(data.respond.url, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...data.respond.body, r: event.action }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const bn = !/^en/i.test(self.navigator.language || "");
+        await self.registration.showNotification(event.action === "going"
+          ? (bn ? "জাযাকাল্লাহু খাইরান 🤲" : "JazakAllahu khairan 🤲")
+          : (bn ? "ঠিক আছে, পরে পড়ে নিতে ভুলবেন না" : "OK, don't forget to pray"), {
+          body: event.action === "going"
+            ? (bn ? "ট্র্যাকারে জামাতে নামাজ হিসেবে লেখা হয়েছে।" : "Marked as prayed in jamaat in your tracker.")
+            : (bn ? "পড়ার পর ট্র্যাকারে চিহ্ন দিন।" : "Mark it in your tracker after you pray."),
+          icon: "/namaz-icon-192.png", badge: "/namaz-icon-192.png", tag: n.tag || undefined,
+        });
+      } catch {
+        await openUrl(data.url); // fall back to the answer page in the app
+      }
+    })());
+    return;
+  }
+  event.waitUntil(openUrl(data.url));
 });
 
 // When the browser rotates the subscription, the portal re-subscribes on next visit.
