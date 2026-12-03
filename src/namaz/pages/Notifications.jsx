@@ -74,7 +74,7 @@ const Notifications = () => {
   const removeDevice = async (id) => { await supabase.from("push_subscriptions").delete().eq("id", id); load(); };
   const sendTest = async () => {
     setBusy(true);
-    const { data, error } = await supabase.functions.invoke("namaz-test-notification", { body: { language: prefs.language } });
+    const { data, error } = await supabase.functions.invoke("notification-test", { body: { language: prefs.language } });
     setBusy(false);
     if (error) return toast.error(error.message || t("error"));
     toast.success(`${t("testQueued")} ${data?.channels ? `(${data.channels.join(", ")})` : ""}`);

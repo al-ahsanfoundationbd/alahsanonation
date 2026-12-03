@@ -1,0 +1,177 @@
+// =====================================================================
+// Al Ahsan Namaz Portal — notification queue core (pure JavaScript).
+// Shared by the Edge Functions and the unit tests. No I/O happens here:
+// database access and providers are passed in, so the rules (planning,
+// idempotency, consent checks, retries) are tested without a network.
+// =====================================================================
+import { PRAYER_LABELS, computeDay, zonedDateString, zonedParts, addDays, planReminders, formatClock, renderTemplate } from "./prayerCore.js";
+
+export const CHANNELS = ["in_app", "email", "push"];
+export const BACKOFF_MINUTES = [1, 5, 15, 60, 180];
+/** A reminder that could not be sent within this window is skipped instead of arriving late. */
+export const STALE_AFTER_MINUTES = { prayer_reminder: 20, jumuah: 30, sehri: 15, iftar: 10, announcement: 24 * 60, test: 30 };
+
+export const backoffMinutes = (attempt) => BACKOFF_MINUTES[Math.min(Math.max(attempt, 1), BACKOFF_MINUTES.length) - 1];
+
+export const idempotencyKey = (userId, channel, planKey) => `${userId}:${channel}:${planKey}`;
+
+/** Channels a user may receive right now (user prefs ∧ platform switches ∧ consent). */
+export function enabledChannels(prefs, global = {}, { emailVerified = false, hasPush = false } = {}) {
+  if (!prefs || prefs.admin_paused || global.paused) return [];
+  /** @type {string[]} */
+  const out = [];
+  if (prefs.in_app_enabled && global.in_app !== false) out.push("in_app");
+  if (prefs.email_enabled && prefs.email_consent_at && emailVerified && global.email !== false) out.push("email");
+  if (prefs.push_enabled && prefs.push_consent_at && hasPush && global.push !== false) out.push("push");
+  return out;
+}
+
+/**
+ * Notification jobs for one user inside [now - graceMinutes, now + lookaheadHours].
+ * Pure: the same inputs always give the same rows, and the idempotency key
+ * lets the database drop anything planned before.
+ * @param {any} adhan
+ * @param {Record<string, any>} opts
+ * @returns {Array<Record<string, any>>}
+ */
+export function planJobsForUser(adhan, { user, prefs, location, settings, overrides = [], global = {}, ramadan = {}, now = new Date(), lookaheadHours = 6, graceMinutes = 2, channels }) {
+  const chans = channels || enabledChannels(prefs, global, user);
+  if (!chans.length || !location) return [];
+  const tz = settings?.timezone_override || location.timezone || "UTC";
+  const from = now.getTime() - graceMinutes * 60000;
+  const to = now.getTime() + lookaheadHours * 3600000;
+  const today = zonedDateString(now, tz);
+  const lang = prefs.language === "en" ? "en" : "bn";
+  const rows = [];
+  for (const date of [today, addDays(today, 1)]) {
+    const times = computeDay(adhan, {
+      latitude: location.latitude, longitude: location.longitude, date, settings, overrides, timeZone: tz,
+      locationKey: location.location_key || null,
+    });
+    const [y, m, d] = date.split("-").map(Number);
+    const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    for (const r of planReminders({ times, date, prefs, weekday, ramadan })) {
+      const at = r.fire_at.getTime();
+      if (at < from || at > to) continue;
+      for (const channel of chans) {
+        rows.push({
+          user_id: user.id, channel, kind: r.kind, template_key: r.template_key,
+          scheduled_at: r.fire_at.toISOString(),
+          idempotency_key: idempotencyKey(user.id, channel, r.key),
+          payload: {
+            prayer: r.prayer, prayer_label: PRAYER_LABELS[lang][r.kind === "jumuah" ? "jumuah" : r.prayer],
+            prayer_time: r.prayer_time.toISOString(), minutes: r.offset, date, timezone: tz,
+            location: location.label || location.city || "", language: lang,
+          },
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+/** Jobs for a published announcement, one per enabled channel per opted-in user. */
+export function planAnnouncementJobs(announcement, users, global = {}, now = new Date()) {
+  const rows = [];
+  for (const u of users) {
+    if (!u.prefs?.announcements_enabled) continue;
+    for (const channel of enabledChannels(u.prefs, global, u)) {
+      const lang = u.prefs.language === "en" ? "en" : "bn";
+      rows.push({
+        user_id: u.id, channel, kind: "announcement", template_key: "announcement", scheduled_at: now.toISOString(),
+        idempotency_key: idempotencyKey(u.id, channel, `announcement:${announcement.id}`),
+        payload: {
+          language: lang, announcement_id: announcement.id, link: announcement.link || null,
+          title: (lang === "en" && announcement.title_en) || announcement.title_bn,
+          body: (lang === "en" && announcement.body_en) || announcement.body_bn,
+        },
+      });
+    }
+  }
+  return rows;
+}
+
+/** Reason to skip a claimed job at send time, or null to send it. */
+export function skipReason(job, { prefs, global = {}, profile, emailVerified, now = new Date() }) {
+  if (global.paused) return "notifications paused by administrator";
+  if (profile && profile.is_active === false) return "user deactivated";
+  if (!prefs) return "no preferences";
+  if (prefs.admin_paused) return "user paused by administrator";
+  if (job.kind !== "test") {
+    if (job.kind === "announcement" && !prefs.announcements_enabled) return "announcements disabled";
+    if (job.channel === "email" && (!prefs.email_enabled || !prefs.email_consent_at)) return "email disabled or no consent";
+    if (job.channel === "push" && (!prefs.push_enabled || !prefs.push_consent_at)) return "push disabled or no consent";
+    if (job.channel === "in_app" && !prefs.in_app_enabled) return "in-app disabled";
+  }
+  if (job.channel === "email" && !emailVerified) return "email not verified";
+  if (global[job.channel] === false) return `${job.channel} channel disabled by administrator`;
+  const staleMin = STALE_AFTER_MINUTES[job.kind] ?? 30;
+  if (now.getTime() - new Date(job.scheduled_at).getTime() > staleMin * 60000) return "too late to be useful";
+  return null;
+}
+
+/** Render title/body (and email html/text) for a job. */
+export function renderJob(job, { templates = [], emailTemplates = [], manageUrl = "" }) {
+  const p = job.payload || {};
+  const lang = p.language === "en" ? "en" : "bn";
+  const pick = (list) => list.find((t) => t.template_key === job.template_key && t.language === lang && t.is_active !== false)
+    || list.find((t) => t.template_key === job.template_key && t.language === "bn" && t.is_active !== false);
+  const locale = lang === "en" ? "en-GB" : "bn-BD";
+  const time = p.prayer_time ? formatClock(new Date(p.prayer_time), p.timezone || "UTC", locale) : "";
+  const minutes = p.minutes !== undefined ? new Intl.NumberFormat(locale).format(p.minutes) : "";
+  const vars = { prayer: p.prayer_label || "", time, minutes, location: p.location || "", title: p.title || "", body: p.body || "", manage_url: manageUrl };
+  const tpl = pick(templates) || { title: p.title || "Al Ahsan Namaz Portal", body: p.body || "" };
+  const out = { title: renderTemplate(tpl.title, vars), body: renderTemplate(tpl.body, vars), link: p.link || "/namaz" };
+  const et = pick(emailTemplates);
+  if (et) {
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const htmlVars = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, k === "manage_url" ? v : esc(v)]));
+    out.subject = renderTemplate(et.subject, vars);
+    out.html = renderTemplate(et.html_body, htmlVars);
+    out.text = renderTemplate(et.text_body || et.subject, vars);
+  } else {
+    out.subject = out.title;
+    out.text = `${out.body}\n\n${manageUrl}`;
+  }
+  return out;
+}
+
+/** Outcome after a send attempt → job update. Permanent errors are not retried. */
+export function nextJobState(job, result, now = new Date()) {
+  if (result.ok) return { status: "sent", sent_at: now.toISOString(), last_error: null, locked_at: null };
+  if (result.skipped) return { status: "skipped", last_error: result.error, locked_at: null };
+  if (result.permanent || job.attempts >= job.max_attempts) return { status: "failed", last_error: result.error, locked_at: null };
+  return {
+    status: "retry", last_error: result.error, locked_at: null,
+    next_attempt_at: new Date(now.getTime() + backoffMinutes(job.attempts) * 60000).toISOString(),
+  };
+}
+
+/**
+ * Process one claimed job.
+ * deps: { getContext(job) -> {prefs, profile, emailVerified, global, email, pushSubs},
+ *         send: { in_app, email, push }, templates, emailTemplates, manageUrl, now }
+ * Returns { update, logs: [...] } — the caller writes them.
+ */
+export async function processJob(job, deps) {
+  const now = deps.now || new Date();
+  const ctx = await deps.getContext(job);
+  const reason = skipReason(job, { ...ctx, now });
+  if (reason) {
+    return { update: nextJobState(job, { skipped: true, error: reason }, now), logs: [{ status: "skipped", error: reason, provider: null }] };
+  }
+  const msg = renderJob(job, deps);
+  let result;
+  try {
+    result = await deps.send[job.channel](job, msg, ctx);
+  } catch (e) {
+    result = { ok: false, error: String(e?.message || e) };
+  }
+  const logs = (result.logs && result.logs.length ? result.logs : [{
+    status: result.ok ? "sent" : "failed", provider: result.provider || null, provider_message_id: result.id || null,
+    provider_status: result.status || null, error: result.ok ? null : result.error,
+  }]);
+  return { update: nextJobState(job, result, now), logs };
+}
+
+export { zonedParts };

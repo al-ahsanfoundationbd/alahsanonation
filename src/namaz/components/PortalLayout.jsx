@@ -1,11 +1,22 @@
+import { useEffect } from "react";
 import { Helmet } from "react-helmet";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { FaBell, FaCalendarAlt, FaClock, FaCog, FaCompass, FaListUl, FaMoon, FaSun, FaUserShield, FaInbox } from "react-icons/fa";
 import { useNamaz } from "../context/NamazContext";
 import { LANGS } from "../i18n";
+import { currentSubscription, pushSupported, registerServiceWorker, subscribePush } from "../lib/push";
 
 const PortalLayout = () => {
-  const { t, lang, setLang, dir, isDark, setTheme, user, isAdmin, unread, signOut, profile } = useNamaz();
+  const { t, lang, setLang, dir, isDark, setTheme, user, isAdmin, unread, signOut, profile, supabase } = useNamaz();
+
+  // Installable PWA + keep this device's push subscription fresh (browsers rotate them).
+  useEffect(() => {
+    if (!pushSupported()) return;
+    registerServiceWorker().then(async () => {
+      if (!user || !supabase || Notification.permission !== "granted") return;
+      if (await currentSubscription()) await subscribePush(supabase, user.id);
+    }).catch(() => {});
+  }, [user, supabase]);
   const tabs = [
     { to: "/namaz", end: true, label: t("navToday"), icon: <FaClock /> },
     { to: "/namaz/calendar", label: t("navCalendar"), icon: <FaCalendarAlt /> },
@@ -19,7 +30,12 @@ const PortalLayout = () => {
 
   return (
     <div className={`namaz-portal ${isDark ? "namaz-dark" : ""}`} dir={dir} lang={lang}>
-      <Helmet><title>{t("portalName")}</title></Helmet>
+      <Helmet>
+        <title>{t("portalName")}</title>
+        <link rel="manifest" href="/namaz-manifest.webmanifest" />
+        <meta name="theme-color" content="#4A90E2" />
+        <link rel="apple-touch-icon" href="/namaz-icon-192.png" />
+      </Helmet>
       <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white text-gray-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
         <header className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6">
           <div>
