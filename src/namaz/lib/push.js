@@ -1,5 +1,6 @@
 // Browser push (Web Push + service worker) helpers.
-export const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || "";
+// Public half of the Web Push (VAPID) key pair; not a secret. VITE_VAPID_PUBLIC_KEY overrides it.
+export const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || "BLrP4REFBmkiZRAC16STt246s4BXtoSwcknn3llSTUjvbZN94QOyOtv55YXvWtHN866QATFIClrxtzQeHcfyb20";
 export const SW_URL = "/namaz-sw.js";
 
 export const pushSupported = () =>
