@@ -77,10 +77,10 @@ const Today = () => {
             const muted = k === "sunrise" || k === "sunset";
             return (
               <li key={k}
-                className={`rounded-2xl border p-4 text-center transition ${isCurrent ? "border-[#C9A227] bg-amber-50 dark:bg-amber-500/10" : isNext ? "border-primary bg-blue-50 dark:bg-blue-500/10" : "border-gray-300 bg-white dark:border-slate-700 dark:bg-slate-800"}`}>
+                className={`rounded-2xl border p-4 text-center transition ${isCurrent ? "border-primary bg-blue-50/90 text-primary ring-2 ring-primary/30 dark:bg-blue-950/40" : isNext ? "border-blue-300 bg-blue-50/40 dark:bg-blue-900/20" : "border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800"}`}>
                 <p className={`text-sm ${muted ? "text-gray-500 dark:text-slate-400" : ""}`}>{prayerLabel(k, lang)}</p>
                 <p className={`mt-1 text-lg font-bold ${muted ? "text-gray-500 dark:text-slate-400" : ""}`}>{clock(times[k], timeZone, lang)}</p>
-                {isCurrent && <span className="mt-1 inline-block rounded-full bg-[#C9A227] px-2 text-xs text-white">{t("currentWaqt")}</span>}
+                {isCurrent && <span className="mt-1 inline-block rounded-full bg-primary px-2 text-xs text-white font-medium">{t("currentWaqt")}</span>}
                 {isNext && !isCurrent && <span className="mt-1 inline-block rounded-full bg-primary px-2 text-xs text-white">{t("nextPrayer")}</span>}
               </li>
             );

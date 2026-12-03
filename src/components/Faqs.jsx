@@ -6,46 +6,54 @@ const Faqs = () => {
   const items = Array.isArray(faqData.items) && faqData.items.length > 0 ? faqData.items : [
     {
       id: 1,
-      question: "আপনাদের কার্যক্রম কীভাবে কাজ করে?",
-      answer: "কার্যক্রমের তালিকা থেকে আপনার পছন্দের উদ্যোগ বেছে নিন। অর্থ অনুদানের ক্ষেত্রে বিকাশ, নগদ বা রকেটে টাকা পাঠিয়ে TrxID জমা দিন; সামগ্রী দিতে চাইলে কার্যক্রমের পাতায় বিস্তারিত দেখুন।",
+      question: "নামাজের সময়সূচি কীভাবে নির্ধারিত হয়?",
+      answer: "আপনার ডিভাইসের বর্তমান ভৌগোলিক অবস্থান (অক্ষাংশ ও দ্রাঘিমাংশ) এবং ইসলামিক ফাউন্ডেশন বাংলাদেশের নির্ভরযোগ্য হিসাবপদ্ধতি সমন্বয় করে সূক্ষ্মভাবে ওয়াক্তের সময়সূচি হিসাব করা হয়।",
     },
     {
       id: 2,
-      question: "এই প্ল্যাটফর্ম ব্যবহার করতে কি কোনো ফি লাগে?",
-      answer: "ওয়েবসাইটে কার্যক্রম দেখা ও অনুদানের তথ্য জমা দিতে কোনো সেবা ফি নেই। মোবাইল আর্থিক সেবাদাতার নিজস্ব লেনদেন ফি প্রযোজ্য হতে পারে।",
+      question: "কিবলা কম্পাস কীভাবে কাজ করে?",
+      answer: "স্মার্টফোনের ম্যাগনেটোমিটার সেন্সর এবং জিপিএস ব্যবহার করে পবিত্র কাবা শরিফের সরাসরি দিক ও দূরত্বের হিসাব তাৎক্ষণিকভাবে নির্দেশ করা হয়।",
     },
     {
       id: 3,
-      question: "সহায়তা প্রয়োজন হলে কী করব?",
-      answer: "কোনো সহায়তা লাগলে যোগাযোগ পাতায় দেওয়া ইমেইল বা ফোন নম্বরে আমাদের সঙ্গে যোগাযোগ করুন।",
+      question: "নামাজ ট্র্যাকার ব্যবহার করতে কি অ্যাকাউন্ট প্রয়োজন?",
+      answer: "গেস্ট হিসেবেও আপনি দৈনিক নামাজ ট্র্যাকিং ব্যবহার করতে পারেন। তবে আপনার ডাটা স্থায়ীভাবে সংরক্ষণ এবং যেকোনো ডিভাইস থেকে দেখতে বিনামূল্যে সাইন ইন করতে পারেন।",
     },
     {
       id: 4,
-      question: "অনুরোধ জমা দেওয়ার পর কি বাতিল করা যাবে?",
-      answer: "অনুদানের তথ্য জমা দেওয়ার পর তা যাচাইয়ের আগে সংশোধন বা বাতিলের অনুরোধ করতে আমাদের সঙ্গে যোগাযোগ করুন। যাচাই হয়ে গেলে অনুদানের রসিদ তৈরি হতে পারে।",
+      question: "ওয়াক্তের নোটিফিকেশন বা রিমাইন্ডার কীভাবে চালু করব?",
+      answer: "রিমাইন্ডার মেনু থেকে ব্রাউজার নোটিফিকেশন অনুমোদন করলেই প্রতিটি ওয়াক্তের নির্ধারিত সময় আগে স্বয়ংক্রিয় নোটিফিকেশন পেয়ে যাবেন।",
     },
     {
       id: 5,
-      question: "আপনারা কী ধরনের সহায়তা দেন?",
-      answer: "আমরা শীতবস্ত্র বিতরণ, মানবিক সহায়তা এবং অনুদান কার্যক্রম পরিচালনা করি। চলমান কার্যক্রমের পাতায় বর্তমান উদ্যোগগুলো দেখুন।",
+      question: "আল আহসান নামাজ পোর্টাল ব্যবহারের জন্য কি কোনো ফি আছে?",
+      answer: "না, আল আহসান ফাউন্ডেশন বাংলাদেশ-এর এই সেবাটি সম্পূর্ণ উন্মুক্ত, বিনামূল্যে এবং সবার ব্যবহারের জন্য নিবেদিত।",
     },
   ];
 
   return (
-    <section className="my-16">
-      <div className="container mx-auto p-5 max-w-4xl">
-        <h2 className="text-3xl md:text-4xl font-bold text-center text-gray-900 mb-8">
-          {faqData.title || "সাধারণ জিজ্ঞাসা"}
-        </h2>
+    <section className="my-16 max-w-4xl mx-auto px-4 sm:px-0">
+      <div className="container mx-auto">
+        <div className="text-center mb-8">
+          <span className="inline-block px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-primary bg-primary/10 rounded-full mb-3">
+            সচরাচর জিজ্ঞাসা
+          </span>
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900">
+            {faqData.title || "সাধারণ জিজ্ঞাসা"}
+          </h2>
+        </div>
 
         <div className="space-y-4">
           {items.map((item, idx) => (
-            <div key={item.id || idx} className="collapse collapse-arrow bg-white shadow-sm border border-gray-100 rounded-xl">
+            <div
+              key={item.id || idx}
+              className="collapse collapse-arrow bg-white shadow-xs border border-gray-100 rounded-2xl hover:border-primary/40 transition"
+            >
               <input type="radio" name="my-accordion-2" defaultChecked={idx === 0} />
-              <div className="collapse-title text-lg md:text-xl font-medium text-gray-800">
+              <div className="collapse-title text-base sm:text-lg font-bold text-gray-800">
                 {item.question}
               </div>
-              <div className="collapse-content text-gray-600 leading-relaxed text-sm md:text-base">
+              <div className="collapse-content text-gray-600 leading-relaxed text-sm sm:text-base">
                 <p>{item.answer}</p>
               </div>
             </div>

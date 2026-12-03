@@ -41,7 +41,7 @@ const Footer = () => {
                 href="https://alahsanfoundation.site"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:underline inline-flex items-center gap-1 font-semibold text-amber-200"
+                className="hover:underline inline-flex items-center gap-1 font-semibold text-sky-200"
               >
                 <span>আমাদের ফাউন্ডেশন</span>
                 <FaExternalLinkAlt className="text-xs" />
