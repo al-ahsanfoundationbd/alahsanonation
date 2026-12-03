@@ -7,7 +7,8 @@ import { LANGS } from "../i18n";
 import { currentSubscription, pushSupported, registerServiceWorker, subscribePush } from "../lib/push";
 
 const PortalLayout = () => {
-  const { t, lang, setLang, dir, isDark, setTheme, user, isAdmin, unread, signOut, profile, supabase } = useNamaz();
+  const { t, lang, setLang, dir, isDark, setTheme, user, isAdmin, unread, signOut, profile, supabase, platform } = useNamaz();
+  const portalName = platform.branding?.[`portal_name_${lang}`] || t("portalName");
 
   // Installable PWA + keep this device's push subscription fresh (browsers rotate them).
   useEffect(() => {
@@ -31,7 +32,7 @@ const PortalLayout = () => {
   return (
     <div className={`namaz-portal ${isDark ? "namaz-dark" : ""}`} dir={dir} lang={lang}>
       <Helmet>
-        <title>{t("portalName")}</title>
+        <title>{portalName}</title>
         <link rel="manifest" href="/namaz-manifest.webmanifest" />
         <meta name="theme-color" content="#4A90E2" />
         <link rel="apple-touch-icon" href="/namaz-icon-192.png" />
@@ -39,7 +40,7 @@ const PortalLayout = () => {
       <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white text-gray-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
         <header className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6">
           <div>
-            <h1 className="text-2xl font-bold text-primary sm:text-3xl">{t("portalName")}</h1>
+            <h1 className="text-2xl font-bold text-primary sm:text-3xl">{portalName}</h1>
             <p className="text-sm text-gray-600 dark:text-slate-300">{t("tagline")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
