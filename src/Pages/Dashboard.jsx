@@ -29,7 +29,7 @@ const Dashboard = () => {
 
       {/* Profile Information */}
       <div className="max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="relative bg-gradient-to-r from-emerald-600 to-teal-700 h-32">
+        <div className="relative bg-gradient-to-r from-primary to-blue-600 h-32">
           <div className="absolute top-16 left-1/2 transform -translate-x-1/2">
             <img
               className="h-24 w-24 rounded-full object-cover border-4 border-white shadow"

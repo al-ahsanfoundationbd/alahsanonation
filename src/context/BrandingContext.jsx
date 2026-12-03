@@ -6,7 +6,8 @@ import { getApiUrl } from "../utils/apiConfig";
 export const DEFAULT_SLIDES = [
   {
     id: 1,
-    image: "/slide-1.webp",
+    image: "https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=1600&q=80",
+    foundationName: "আল আহসান ফাউন্ডেশন বাংলাদেশ",
     heading: "আল-আহসান নামাজ পোর্টাল",
     description: "দৈনন্দিন ৫ ওয়াক্ত নামাজের নির্ভুল সময়সূচি, কিবলা দিকদর্শন, ট্র্যাকার ও ওয়াক্তের রিমাইন্ডার।",
     buttonLabel: "আজকের নামাজের সময়সূচি",
@@ -14,17 +15,19 @@ export const DEFAULT_SLIDES = [
   },
   {
     id: 2,
-    image: "/slide-1.webp",
+    image: "https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=1600&q=80",
+    foundationName: "আল আহসান ফাউন্ডーション বাংলাদেশ",
     heading: "নির্ভুল কিবলা কম্পাস ও দিকদর্শন",
-    description: "আপনার অবস্থান থেকে সরাসরি কাবার দিক ও দূরত্বের সঠিক হিসাব জানুন।",
+    description: "আপনার বর্তমান অবস্থান থেকে পবিত্র কাবার সরাসরি দিক ও দূরত্বের সঠিক হিসাব জানুন।",
     buttonLabel: "কিবলা দেখুন",
     buttonLink: "/namaz/qibla",
   },
   {
     id: 3,
-    image: "/slide-1.webp",
+    image: "https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&w=1600&q=80",
+    foundationName: "আল আহসান ফাউন্ডেশন বাংলাদেশ",
     heading: "ব্যক্তিগত নামাজ ট্র্যাকার ও রিমাইন্ডার",
-    description: "দৈনন্দিন নামাজ আদায়ের হিসাব রাখুন এবং সময়মতো নোটিফিকেশন পেয়ে ওয়াক্তমতো নামাজ আদায় করুন।",
+    description: "দৈনন্দিন নামাজ আদায়ের হিসাব রাখুন এবং সময়মতো নোটিফিকেশন পেয়ে জামাতে নামাজ আদায় করুন।",
     buttonLabel: "নামাজ ট্র্যাকার ব্যবহার করুন",
     buttonLink: "/namaz/tracker",
   },
@@ -194,11 +197,12 @@ export const DEFAULT_CONTACT = {
 
 export const DEFAULT_BRANDING = {
   siteName: "আল-আহসান নামাজ পোর্টাল",
+  foundationName: "আল আহসান ফাউন্ডেশন বাংলাদেশ",
   logo: "/namaz-icon-192.png",
   primaryColor: "#4A90E2",
-  overviewTitle: "আমাদের লক্ষ্য ও বৈশিষ্ট্য",
-  overview: "আল-আহসান নামাজ পোর্টাল হলো একটি সমন্বিত ও নির্ভরযোগ্য ডিজিটাল ইসলামিক প্ল্যাটফর্ম, যার মূল লক্ষ্য মুসলিমদের দৈনন্দিন ইবাদত ও নামাজের সময়নিষ্ঠতা সহজতর করা।\n\n• নির্ভুল নামাজের সময়সূচি: জিপিএস ও ভৌগোলিক অবস্থানের ভিত্তিতে বাংলাদেশসহ সারা বিশ্বের যেকোনো প্রান্তের নামাজের সুনির্দিষ্ট সময় প্রদান।\n• আধুনিক টুলস ও ট্র্যাকার: কিবলা কম্পাস, মাসিক নামাজের ক্যালেন্ডার এবং ব্যক্তিগত নামাজ ট্র্যাকিং ও সাপ্তাহিক বিশ্লেষণ সুবিধা।\n• ওয়াক্তের রিমাইন্ডার ও নোটিফিকেশন: প্রতিটি ওয়াক্তের আগে পুশ নোটিফিকেশন ও ইমেইল অ্যালার্টের মাধ্যমে সময়মতো জামাত ও নামাজ আদায়ে সহায়তা করা।\n• ধর্মীয় জ্ঞান ও ক্যালেন্ডার: হিজরি তারিখ সমন্বয়, সেহরি ও ইফতারের সময়সূচি এবং ইসলামিক গুরুত্বপূর্ণ দিনসমূহের তথ্য।",
-  overviewImage: "https://i.ibb.co.com/hFKT7MM/pexels-photo-6995106.webp",
+  overviewTitle: "আল আহসান ফাউন্ডেশন ও নামাজ পোর্টাল পরিচিতি",
+  overview: "আল-আহসান নামাজ পোর্টাল হলো আল আহসান ফাউন্ডেশন বাংলাদেশ-এর একটি দ্বীনি ও জনকল্যাণমূলক উদ্যোগ। এর মূল লক্ষ্য মুসলিম উম্মাহর দৈনন্দিন ৫ ওয়াক্ত নামাজের সময়নিষ্ঠতা, সহিহ কিবলা দিকদর্শন এবং সহজ ব্যক্তিগত নামাজ ট্র্যাকিং নিশ্চিত করা।\n\n• নির্ভুল নামাজের সময়সূচি: জিপিএস ও ভৌগোলিক অবস্থানের ভিত্তিতে বাংলাদেশসহ সারা বিশ্বের যেকোনো প্রান্তের নামাজের সুনির্দিষ্ট সময় প্রদান।\n• আধুনিক কিবলা কম্পাস: স্মার্ট কম্পাসের সাহায্যে যেকোনো স্থান থেকে কাবার সঠিক দিক ও দূরত্ব নির্ণয়।\n• ব্যক্তিগত নামাজ ট্র্যাকার: ৫ ওয়াক্ত নামাজ আদায়ের সঠিক হিসাব ও সাপ্তাহিক ইবাদত পর্যালোচনার সুবিধা।\n• ওয়াক্তের রিমাইন্ডার ও নোটিফিকেশন: প্রতিটি ওয়াক্তের আগে পুশ নোটিফিকেশন ও অ্যালার্টের মাধ্যমে সময়মতো জামাতে নামাজ আদায়ে সহায়তা।",
+  overviewImage: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80",
   overviewButtonText: "নামাজের সময়সূচি দেখুন",
   overviewButtonLink: "/namaz",
   navHomeText: "হোম",
@@ -230,70 +234,136 @@ const isTextScreenshotData = (str) =>
   (str.startsWith("data:image/webp;base64,UklGRtaeAQB") ||
    str.startsWith("data:image/webp;base64,UklGRnC/AQB"));
 
+export const hasDonationContent = (str) => {
+  if (!str || typeof str !== "string") return false;
+  return /অনুদান|শীতবস্ত্র|কম্বল|তহবিল|সাহায্য\s*করুন|donation|donate|campaign/i.test(str);
+};
+
 const mergeWithDefaults = (parsed) => {
   if (!parsed || typeof parsed !== "object") return DEFAULT_BRANDING;
 
   const rawOverviewTitle = parsed.overviewTitle;
   const safeOverviewTitle =
-    !rawOverviewTitle || isPunctuationOnly(rawOverviewTitle)
-      ? (parsed.about?.missionTitle || DEFAULT_BRANDING.overviewTitle)
+    !rawOverviewTitle || isPunctuationOnly(rawOverviewTitle) || hasDonationContent(rawOverviewTitle)
+      ? DEFAULT_BRANDING.overviewTitle
       : rawOverviewTitle;
 
   const rawOverview = parsed.overview;
   const safeOverview =
-    !rawOverview || isPunctuationOnly(rawOverview)
-      ? (parsed.about?.missionText1 || DEFAULT_BRANDING.overview)
+    !rawOverview || isPunctuationOnly(rawOverview) || hasDonationContent(rawOverview)
+      ? DEFAULT_BRANDING.overview
       : rawOverview;
 
-  const safeOverviewImage = isTextScreenshotData(parsed.overviewImage)
+  const safeOverviewImage = (!parsed.overviewImage || isTextScreenshotData(parsed.overviewImage))
     ? DEFAULT_BRANDING.overviewImage
-    : (parsed.overviewImage || DEFAULT_BRANDING.overviewImage);
+    : parsed.overviewImage;
 
-  const safeMissionImage = isTextScreenshotData(parsed.about?.missionImage)
+  const safeMissionImage = (!parsed.about?.missionImage || isTextScreenshotData(parsed.about?.missionImage))
     ? DEFAULT_ABOUT.missionImage
-    : (parsed.about?.missionImage || DEFAULT_ABOUT.missionImage);
+    : parsed.about.missionImage;
 
-  // If parsed contains legacy donation siteName, override with Namaz portal name
   const safeSiteName =
-    !parsed.siteName || parsed.siteName.includes("ফাউন্ডেশন") && !parsed.siteName.includes("নামাজ")
+    !parsed.siteName || (parsed.siteName.includes("ফাউন্ডেশন") && !parsed.siteName.includes("নামাজ"))
       ? DEFAULT_BRANDING.siteName
       : parsed.siteName;
+
+  const safeFoundationName = parsed.foundationName || DEFAULT_BRANDING.foundationName;
+
+  // Hero slides check
+  let safeSlides = DEFAULT_SLIDES;
+  if (Array.isArray(parsed.heroSlides) && parsed.heroSlides.length > 0) {
+    const hasDonation = parsed.heroSlides.some((s) =>
+      hasDonationContent(s.heading) || hasDonationContent(s.description) || s.buttonLink?.includes("donate")
+    );
+    if (!hasDonation) {
+      safeSlides = parsed.heroSlides.map((s, idx) => ({
+        ...s,
+        image: s.image || DEFAULT_SLIDES[idx % DEFAULT_SLIDES.length].image,
+        foundationName: s.foundationName || safeFoundationName,
+      }));
+    }
+  }
+
+  // HowItWorks steps check
+  let safeHowItWorks = DEFAULT_HOW_IT_WORKS;
+  if (parsed.howItWorks && typeof parsed.howItWorks === "object") {
+    let steps = DEFAULT_HOW_IT_WORKS.steps;
+    if (Array.isArray(parsed.howItWorks.steps) && parsed.howItWorks.steps.length > 0) {
+      const hasDonation = parsed.howItWorks.steps.some((st) =>
+        hasDonationContent(st.title) || hasDonationContent(st.description)
+      );
+      if (!hasDonation) {
+        steps = parsed.howItWorks.steps;
+      }
+    }
+    safeHowItWorks = {
+      ...DEFAULT_HOW_IT_WORKS,
+      ...parsed.howItWorks,
+      title: (!parsed.howItWorks.title || hasDonationContent(parsed.howItWorks.title)) ? DEFAULT_HOW_IT_WORKS.title : parsed.howItWorks.title,
+      steps,
+    };
+  }
+
+  // Testimonials check
+  let safeTestimonials = DEFAULT_TESTIMONIALS;
+  if (parsed.testimonials && typeof parsed.testimonials === "object") {
+    let items = DEFAULT_TESTIMONIALS.items;
+    if (Array.isArray(parsed.testimonials.items) && parsed.testimonials.items.length > 0) {
+      const hasDonation = parsed.testimonials.items.some((it) =>
+        hasDonationContent(it.message) || hasDonationContent(it.title)
+      );
+      if (!hasDonation) items = parsed.testimonials.items;
+    }
+    safeTestimonials = {
+      ...DEFAULT_TESTIMONIALS,
+      ...parsed.testimonials,
+      title: parsed.testimonials.title || DEFAULT_TESTIMONIALS.title,
+      items,
+    };
+  }
+
+  // FAQs check
+  let safeFaqs = DEFAULT_FAQS;
+  if (parsed.faqs && typeof parsed.faqs === "object") {
+    let items = DEFAULT_FAQS.items;
+    if (Array.isArray(parsed.faqs.items) && parsed.faqs.items.length > 0) {
+      const hasDonation = parsed.faqs.items.some((it) =>
+        hasDonationContent(it.question) || hasDonationContent(it.answer)
+      );
+      if (!hasDonation) items = parsed.faqs.items;
+    }
+    safeFaqs = {
+      ...DEFAULT_FAQS,
+      ...parsed.faqs,
+      title: parsed.faqs.title || DEFAULT_FAQS.title,
+      items,
+    };
+  }
 
   return {
     ...DEFAULT_BRANDING,
     ...parsed,
     siteName: safeSiteName,
+    foundationName: safeFoundationName,
     overviewTitle: safeOverviewTitle,
     overview: safeOverview,
     overviewImage: safeOverviewImage,
     overviewButtonText: parsed.overviewButtonText || DEFAULT_BRANDING.overviewButtonText,
     overviewButtonLink: parsed.overviewButtonLink || DEFAULT_BRANDING.overviewButtonLink,
-    heroSlides: Array.isArray(parsed.heroSlides) && parsed.heroSlides.length > 0 ? parsed.heroSlides : DEFAULT_SLIDES,
+    heroSlides: safeSlides,
     about: {
       ...DEFAULT_ABOUT,
       ...(parsed.about || {}),
-      missionTitle: (!parsed.about?.missionTitle || isPunctuationOnly(parsed.about?.missionTitle)) ? DEFAULT_ABOUT.missionTitle : parsed.about.missionTitle,
-      missionText1: (!parsed.about?.missionText1 || isPunctuationOnly(parsed.about?.missionText1)) ? DEFAULT_ABOUT.missionText1 : parsed.about.missionText1,
+      missionTitle: (!parsed.about?.missionTitle || isPunctuationOnly(parsed.about?.missionTitle) || hasDonationContent(parsed.about?.missionTitle)) ? DEFAULT_ABOUT.missionTitle : parsed.about.missionTitle,
+      missionText1: (!parsed.about?.missionText1 || isPunctuationOnly(parsed.about?.missionText1) || hasDonationContent(parsed.about?.missionText1)) ? DEFAULT_ABOUT.missionText1 : parsed.about.missionText1,
       missionImage: safeMissionImage,
       teamMembers: Array.isArray(parsed.about?.teamMembers)
         ? parsed.about.teamMembers
         : (Array.isArray(parsed.teamMembers) ? parsed.teamMembers : DEFAULT_TEAM),
     },
-    howItWorks: {
-      ...DEFAULT_HOW_IT_WORKS,
-      ...(parsed.howItWorks || {}),
-      steps: Array.isArray(parsed.howItWorks?.steps) ? parsed.howItWorks.steps : DEFAULT_HOW_IT_WORKS.steps,
-    },
-    testimonials: {
-      ...DEFAULT_TESTIMONIALS,
-      ...(parsed.testimonials || {}),
-      items: Array.isArray(parsed.testimonials?.items) ? parsed.testimonials.items : DEFAULT_TESTIMONIALS.items,
-    },
-    faqs: {
-      ...DEFAULT_FAQS,
-      ...(parsed.faqs || {}),
-      items: Array.isArray(parsed.faqs?.items) ? parsed.faqs.items : DEFAULT_FAQS.items,
-    },
+    howItWorks: safeHowItWorks,
+    testimonials: safeTestimonials,
+    faqs: safeFaqs,
     contact: {
       ...DEFAULT_CONTACT,
       ...(parsed.contact || {}),
@@ -398,6 +468,7 @@ export function BrandingProvider({ children }) {
 
       const headers = { "Content-Type": "application/json" };
       if (token) headers["Authorization"] = `Bearer ${token}`;
+      if (adminEmail) headers["x-admin-email"] = adminEmail;
 
       const res = await fetch(getApiUrl("save-content"), {
         method: "POST",

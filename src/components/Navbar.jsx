@@ -75,7 +75,7 @@ const Navbar = () => {
           href="https://alahsanfoundation.site"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 font-medium rounded-lg inline-flex items-center gap-1 transition"
+          className="text-primary hover:text-blue-700 bg-blue-50/70 hover:bg-blue-100 font-medium rounded-lg inline-flex items-center gap-1 transition"
         >
           <span>{settings.navFoundationText || "আমাদের ফাউন্ডেশন"}</span>
           <FaExternalLinkAlt className="text-xs opacity-75" />

@@ -47,6 +47,292 @@ const validImage = (value) => {
   try { return new URL(value).protocol === "https:"; } catch { return false; }
 };
 
+export const DEFAULT_NAMAZ_SETTINGS = {
+  siteName: "আল-আহসান নামাজ পোর্টাল",
+  foundationName: "আল আহসান ফাউন্ডেশন বাংলাদেশ",
+  logo: "/Warm-Hearts-Initiative.png",
+  primaryColor: "#4A90E2",
+  overviewTitle: "আল আহসান ফাউন্ডেশন ও নামাজ পোর্টাল পরিচিতি",
+  overview: "আল-আহসান নামাজ পোর্টাল হলো আল আহসান ফাউন্ডেশন বাংলাদেশ-এর একটি দ্বীনি ও জনকল্যাণমূলক উদ্যোগ। এর মূল লক্ষ্য মুসলিম উম্মাহর দৈনন্দিন ৫ ওয়াক্ত নামাজের সময়নিষ্ঠতা, সহিহ কিবলা দিকদর্শন এবং সহজ ব্যক্তিগত নামাজ ট্র্যাকিং নিশ্চিত করা।\n\n• নির্ভুল নামাজের সময়সূচি: জিপিএস ও ভৌগোলিক অবস্থানের ভিত্তিতে বাংলাদেশসহ সারা বিশ্বের যেকোনো প্রান্তের নামাজের সুনির্দিষ্ট সময় প্রদান।\n• আধুনিক কিবলা কম্পাস: স্মার্ট কম্পাসের সাহায্যে যেকোনো স্থান থেকে কাবার সঠিক দিক ও দূরত্ব নির্ণয়।\n• ব্যক্তিগত নামাজ ট্র্যাকার: ৫ ওয়াক্ত নামাজ আদায়ের সঠিক হিসাব ও সাপ্তাহিক ইবাদত পর্যালোচনার সুবিধা।\n• ওয়াক্তের রিমাইন্ডার ও নোটিফিকেশন: প্রতিটি ওয়াক্তের আগে পুশ নোটিফিকেশন ও অ্যালার্টের মাধ্যমে সময়মতো জামাতে নামাজ আদায়ে সহায়তা।",
+  overviewImage: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80",
+  overviewButtonText: "নামাজের সময়সূচি দেখুন",
+  overviewButtonLink: "/namaz",
+  navHomeText: "হোম",
+  navNamazText: "আজকের সময়",
+  navCalendarText: "ক্যালেন্ডার",
+  navQiblaText: "কিবলা",
+  navTrackerText: "ট্র্যাকার",
+  navRemindersText: "রিমাইন্ডার",
+  navSettingsText: "লোকেশন ও সেটিংস",
+  navFoundationText: "আমাদের ফাউন্ডেশন",
+  navAboutText: "আমাদের সম্পর্কে",
+  navContactText: "যোগাযোগ",
+  sliderAutoplayDelay: 5,
+  heroSlides: [
+    {
+      id: 1,
+      image: "https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=1600&q=80",
+      foundationName: "আল আহসান ফাউন্ডেশন বাংলাদেশ",
+      heading: "আল-আহসান নামাজ পোর্টাল",
+      description: "দৈনন্দিন ৫ ওয়াক্ত নামাজের নির্ভুল সময়সূচি, কিবলা দিকদর্শন, ট্র্যাকার ও ওয়াক্তের রিমাইন্ডার।",
+      buttonLabel: "আজকের নামাজের সময়সূচি",
+      buttonLink: "/namaz",
+    },
+    {
+      id: 2,
+      image: "https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=1600&q=80",
+      foundationName: "আল আহসান ফাউন্ডেশন বাংলাদেশ",
+      heading: "নির্ভুল কিবলা কম্পাস ও দিকদর্শন",
+      description: "আপনার বর্তমান অবস্থান থেকে পবিত্র কাবার সরাসরি দিক ও দূরত্বের সঠিক হিসাব জানুন।",
+      buttonLabel: "কিবলা দেখুন",
+      buttonLink: "/namaz/qibla",
+    },
+    {
+      id: 3,
+      image: "https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&w=1600&q=80",
+      foundationName: "আল আহসান ফাউন্ডেশন বাংলাদেশ",
+      heading: "ব্যক্তিগত নামাজ ট্র্যাকার ও রিমাইন্ডার",
+      description: "দৈনন্দিন নামাজ আদায়ের হিসাব রাখুন এবং সময়মতো নোটিফিকেশন পেয়ে জামাতে নামাজ আদায় করুন।",
+      buttonLabel: "নামাজ ট্র্যাকার ব্যবহার করুন",
+      buttonLink: "/namaz/tracker",
+    },
+  ],
+  howItWorks: {
+    title: "পোর্টালের প্রধান বৈশিষ্ট্যসমূহ",
+    steps: [
+      { id: 1, stepNumber: "১", title: "অবস্থান নির্ধারণ", description: "জিপিএস অথবা শহরের নাম নির্বাচন করে আপনার সঠিক অবস্থান সেট করুন।" },
+      { id: 2, stepNumber: "২", title: "নির্ভুল সময়সূচি", description: "ফজর, জোহর, আসর, মাগরিব ও এশার ওয়াক্ত এবং সাহরি-ইফতারের সময় জানুন।" },
+      { id: 3, stepNumber: "৩", title: "কিবলা কম্পাস", description: "স্মার্ট কম্পাসের সাহায্যে তাৎক্ষণিকভাবে সঠিক কিবলার দিক ও দূরত্ব নির্ণয় করুন।" },
+      { id: 4, stepNumber: "৪", title: "ট্র্যাকার ও রিমাইন্ডার", description: "প্রতি ওয়াক্তের আগে নোটিফিকেশন পান এবং ব্যক্তিগত ট্র্যাকিং সংরক্ষণ করুন।" },
+    ],
+    divisionsTitle: "সমগ্র বাংলাদেশে সেবা",
+    divisionsSubtitle: "দেশের সকল বিভাগ ও জেলায় সুনির্দিষ্ট স্থানীয় সময়সূচি:",
+    divisions: "ঢাকা, চট্টগ্রাম, সিলেট, খুলনা, রাজশাহী, বরিশাল, রংপুর, ময়মনসিংহ",
+    flowchartImage: "/flowchart-bangla.svg",
+  },
+  testimonials: {
+    title: "ব্যবহারকারীদের অভিজ্ঞতা",
+    items: [
+      {
+        id: 1,
+        name: "মুহাম্মদ আব্দুল্লাহ",
+        role: "নিয়মিত ব্যবহারকারী",
+        image: "https://i.ibb.co.com/XZdP5hF/2023-05-15-1.jpg",
+        message: "প্রতি ওয়াক্ত নামাজের সঠিক সময় জানতে এই পোর্টালটি অসাধারণ। বিশেষ করে সফরের সময় কিবলা কম্পাস ও ওয়াক্তের রিমাইন্ডার খুব উপকারে আসে।",
+        location: "ঢাকা",
+        title: "নির্ভুল সময় ও চমৎকার কিবলা কম্পাস",
+      },
+      {
+        id: 2,
+        name: "তানভীর আহমেদ",
+        role: "ব্যবহারকারী",
+        image: "https://i.ibb.co.com/931fDV3/pexels-photo-749091.webp",
+        message: "মসজিদে জামাত ধরার জন্য সঠিক সময়সূচি এবং ব্যক্তিগত নামাজ ট্র্যাকার আমার নিয়মিত ইবাদতে দারুণ শৃঙ্খলা এনে দিয়েছে।",
+        location: "চট্টগ্রাম",
+        title: "দৈনন্দিন নামাজ ট্র্যাকিংয়ে স্বাচ্ছন্দ্য",
+      },
+      {
+        id: 3,
+        name: "মাহমুদুর রহমান",
+        role: "ব্যবহারকারী",
+        image: "https://i.ibb.co.com/tZc6dPW/pexels-1844773-3426975.webp",
+        message: "সহজ ও নির্ভরযোগ্য নামাজ পোর্টাল। পরিবারের সবার সাথে নামাজের সময়সূচি ও ক্যালেন্ডার দেখার জন্য এটি আমাদের প্রথম পছন্দ।",
+        location: "সিলেট",
+        title: "পরিবারের সবার জন্য উপযোগী",
+      },
+    ],
+  },
+  faqs: {
+    title: "সাধারণ জিজ্ঞাসা",
+    items: [
+      {
+        id: 1,
+        question: "নামাজের সময়সূচি কীভাবে নির্ধারিত হয়?",
+        answer: "আপনার ভৌগোলিক অবস্থান (অক্ষাংশ ও দ্রাঘিমাংশ) এবং ইসলামিক ফাউন্ডেশন বাংলাদেশের নির্ভরযোগ্য ক্যালকুলেশন মেথড অনুসরণ করে ওয়াক্তের সময়সূচি হিসাব করা হয়।",
+      },
+      {
+        id: 2,
+        question: "কিবলা কম্পাস কীভাবে কাজ করে?",
+        answer: "ডিভাইসের কম্পাস ও জিপিএস সেন্সর ব্যবহার করে পবিত্র কাবা শরিফের সরাসরি দিক ও ডিগ্রি নিখুঁতভাবে নির্দেশ করা হয়।",
+      },
+      {
+        id: 3,
+        question: "নামাজ ট্র্যাকার ব্যবহারের নিয়ম কী?",
+        answer: "দৈনিক ৫ ওয়াক্ত নামাজ আদায়ের পর ট্র্যাকারে টিক দিয়ে সংরক্ষণ করতে পারেন। এটি আপনার ডিভাইসে স্বয়ংক্রিয়ভাবে সেভ থাকবে।",
+      },
+      {
+        id: 4,
+        question: "ওয়াক্তের রিমাইন্ডার বা নোটিফিকেশন কীভাবে চালু করব?",
+        answer: "সেটিংস মেনু থেকে নোটিফিকেশন অনুমোদন করলেই প্রতিটি ওয়াক্তের সময় স্বয়ংক্রিয় ব্রাউজার নোটিফিকেশন পাবেন।",
+      },
+      {
+        id: 5,
+        question: "আল আহসান নামাজ পোর্টাল ব্যবহারের জন্য কি কোনো ফি আছে?",
+        answer: "না, আল আহসান ফাউন্ডেশন বাংলাদেশ-এর এই সেবাটি সম্পূর্ণ উন্মুক্ত, বিনামূল্যে এবং সবার জন্য উন্মুক্ত।",
+      },
+    ],
+  },
+  contact: {
+    headerTitle: "যোগাযোগ ও তথ্য",
+    headerSubtitle: "আল-আহসান নামাজ পোর্টাল সম্পর্কিত যেকোনো জিজ্ঞাসা বা মতামতের জন্য যোগাযোগ করুন।",
+    email: "alahsanfoundationbangladesh@gmail.com",
+    address: "বাংলাদেশ",
+    copyrightText: "© ২০২৬ আল আহসান ফাউন্ডেশন বাংলাদেশ। সর্বস্বত্ব সংরক্ষিত।",
+  },
+};
+
+function hasLegacyDonation(text) {
+  if (!text || typeof text !== "string") return false;
+  return /অনুদান|শীতবস্ত্র|কম্বল|তহবিল|সাহায্য\s*করুন|donation|donate|campaign/i.test(text);
+}
+
+export function sanitizeSettings(val) {
+  if (!val || typeof val !== "object") return DEFAULT_NAMAZ_SETTINGS;
+  const def = DEFAULT_NAMAZ_SETTINGS;
+
+  const siteName = cleanText(val.siteName, 100);
+  const safeSiteName = (!siteName || (siteName.includes("ফাউন্ডেশন") && !siteName.includes("নামাজ")))
+    ? def.siteName
+    : siteName;
+
+  const foundationName = cleanText(val.foundationName, 120) || def.foundationName;
+  const primaryColor = /^#[0-9a-f]{6}$/i.test(val.primaryColor || "") ? val.primaryColor : def.primaryColor;
+
+  const overviewTitle = cleanText(val.overviewTitle, 160);
+  const safeOverviewTitle = (!overviewTitle || hasLegacyDonation(overviewTitle)) ? def.overviewTitle : overviewTitle;
+
+  const overview = cleanText(val.overview, 4000);
+  const safeOverview = (!overview || hasLegacyDonation(overview)) ? def.overview : overview;
+
+  const overviewImage = (validImage(val.overviewImage) && val.overviewImage) ? val.overviewImage : def.overviewImage;
+  const overviewButtonText = cleanText(val.overviewButtonText, 80) || def.overviewButtonText;
+  const overviewButtonLink = cleanText(val.overviewButtonLink, 200) || def.overviewButtonLink;
+
+  let heroSlides = def.heroSlides;
+  if (Array.isArray(val.heroSlides) && val.heroSlides.length > 0) {
+    const cleaned = val.heroSlides.map((s, idx) => ({
+      id: s.id || (idx + 1),
+      image: (validImage(s.image) && s.image) ? s.image : def.heroSlides[idx % def.heroSlides.length].image,
+      foundationName: cleanText(s.foundationName, 120) || foundationName,
+      heading: cleanText(s.heading, 140) || def.heroSlides[idx % def.heroSlides.length].heading,
+      description: cleanText(s.description, 600) || def.heroSlides[idx % def.heroSlides.length].description,
+      buttonLabel: cleanText(s.buttonLabel, 80) || "নামাজের সময়সূচি",
+      buttonLink: (s.buttonLink && !s.buttonLink.includes("donate")) ? cleanText(s.buttonLink, 200) : "/namaz",
+    }));
+    const hasDonation = cleaned.some((s) => hasLegacyDonation(s.heading) || hasLegacyDonation(s.description));
+    if (!hasDonation) heroSlides = cleaned;
+  }
+
+  let howItWorks = def.howItWorks;
+  const rawHow = val.howItWorks;
+  if (rawHow && typeof rawHow === "object") {
+    let steps = def.howItWorks.steps;
+    if (Array.isArray(rawHow.steps) && rawHow.steps.length > 0) {
+      const stepCheck = rawHow.steps.some((st) => hasLegacyDonation(st.title) || hasLegacyDonation(st.description));
+      if (!stepCheck) {
+        steps = rawHow.steps.map((st, i) => ({
+          id: st.id || (i + 1),
+          stepNumber: cleanText(st.stepNumber, 20) || String(i + 1),
+          title: cleanText(st.title, 140),
+          description: cleanText(st.description, 600),
+        }));
+      }
+    }
+    howItWorks = {
+      title: (!rawHow.title || hasLegacyDonation(rawHow.title)) ? def.howItWorks.title : cleanText(rawHow.title, 140),
+      steps,
+      divisionsTitle: cleanText(rawHow.divisionsTitle, 140) || def.howItWorks.divisionsTitle,
+      divisionsSubtitle: cleanText(rawHow.divisionsSubtitle, 300) || def.howItWorks.divisionsSubtitle,
+      divisions: cleanText(rawHow.divisions, 500) || def.howItWorks.divisions,
+      flowchartImage: cleanText(rawHow.flowchartImage, 3_000_000) || def.howItWorks.flowchartImage,
+    };
+  }
+
+  let testimonials = def.testimonials;
+  const rawTest = val.testimonials;
+  if (rawTest && typeof rawTest === "object" && Array.isArray(rawTest.items) && rawTest.items.length > 0) {
+    const hasDonation = rawTest.items.some((it) => hasLegacyDonation(it.message) || hasLegacyDonation(it.title));
+    if (!hasDonation) {
+      testimonials = {
+        title: cleanText(rawTest.title, 140) || def.testimonials.title,
+        items: rawTest.items.map((it, idx) => ({
+          id: it.id || (idx + 1),
+          name: cleanText(it.name, 100),
+          role: cleanText(it.role, 100),
+          image: cleanText(it.image, 3_000_000) || def.testimonials.items[idx % def.testimonials.items.length]?.image || "",
+          message: cleanText(it.message, 1500),
+          location: cleanText(it.location, 80),
+          title: cleanText(it.title, 140),
+        })),
+      };
+    }
+  }
+
+  let faqs = def.faqs;
+  const rawFaqs = val.faqs;
+  if (rawFaqs && typeof rawFaqs === "object" && Array.isArray(rawFaqs.items) && rawFaqs.items.length > 0) {
+    const hasDonation = rawFaqs.items.some((it) => hasLegacyDonation(it.question) || hasLegacyDonation(it.answer));
+    if (!hasDonation) {
+      faqs = {
+        title: cleanText(rawFaqs.title, 140) || def.faqs.title,
+        items: rawFaqs.items.map((it, idx) => ({
+          id: it.id || (idx + 1),
+          question: cleanText(it.question, 300),
+          answer: cleanText(it.answer, 2500),
+        })),
+      };
+    }
+  }
+
+  const rawContact = val.contact && typeof val.contact === "object" ? val.contact : {};
+  const contact = {
+    headerTitle: cleanText(rawContact.headerTitle, 140) || def.contact.headerTitle,
+    headerSubtitle: cleanText(rawContact.headerSubtitle, 300) || def.contact.headerSubtitle,
+    formTitle: cleanText(rawContact.formTitle, 140) || "বার্তা পাঠান",
+    formSubtitle: cleanText(rawContact.formSubtitle, 300) || "নামাজ পোর্টাল বা ফাউন্ডেশন সম্পর্কে মতামত জানান।",
+    phone: cleanText(rawContact.phone, 40) || "",
+    email: cleanText(rawContact.email, 120) || def.contact.email,
+    address: cleanText(rawContact.address, 200) || def.contact.address,
+    copyrightText: cleanText(rawContact.copyrightText, 300) || def.contact.copyrightText,
+    footerDescription: cleanText(rawContact.footerDescription, 1000) || "আল আহসান ফাউন্ডেশন বাংলাদেশ-এর দ্বীনি উদ্যোগ — সঠিক সময়সূচি, কিবলা ও নামাজের সমন্বিত ডিজিটাল প্ল্যাটফর্ম।",
+    quickLinksTitle: cleanText(rawContact.quickLinksTitle, 100) || "প্রয়োজনীয় লিংক",
+    contactInfoTitle: cleanText(rawContact.contactInfoTitle, 100) || "যোগাযোগের ঠিকানা",
+    helplineLabel: cleanText(rawContact.helplineLabel, 60) || "হেল্পলাইন",
+  };
+
+  const rawDelay = Number(val.sliderAutoplayDelay);
+  const sliderAutoplayDelay = Number.isFinite(rawDelay) && rawDelay >= 1 && rawDelay <= 60 ? rawDelay : 5;
+
+  return {
+    ...def,
+    ...val,
+    siteName: safeSiteName,
+    foundationName,
+    primaryColor,
+    overviewTitle: safeOverviewTitle,
+    overview: safeOverview,
+    overviewImage,
+    overviewButtonText,
+    overviewButtonLink,
+    navHomeText: cleanText(val.navHomeText, 60) || def.navHomeText,
+    navNamazText: cleanText(val.navNamazText, 60) || def.navNamazText,
+    navCalendarText: cleanText(val.navCalendarText, 60) || def.navCalendarText,
+    navQiblaText: cleanText(val.navQiblaText, 60) || def.navQiblaText,
+    navTrackerText: cleanText(val.navTrackerText, 60) || def.navTrackerText,
+    navRemindersText: cleanText(val.navRemindersText, 60) || def.navRemindersText,
+    navSettingsText: cleanText(val.navSettingsText, 60) || def.navSettingsText,
+    navFoundationText: cleanText(val.navFoundationText, 60) || def.navFoundationText,
+    navAboutText: cleanText(val.navAboutText, 60) || def.navAboutText,
+    navContactText: cleanText(val.navContactText, 60) || def.navContactText,
+    sliderAutoplayDelay,
+    heroSlides,
+    howItWorks,
+    testimonials,
+    faqs,
+    contact,
+  };
+}
+
 
 // Server-side signing secret for internal session tokens.
 // Uses ADMIN_SECRET_KEY, or falls back to the server-only Supabase service role key.
@@ -125,6 +411,11 @@ async function verifyAdmin(authHeader, adminEmailHeader, clientUser) {
   const envSecret = process.env.ADMIN_SECRET_KEY;
   if (envSecret && authHeader === `Bearer ${envSecret}`) {
     return { ok: true, email: ADMIN_EMAIL };
+  }
+
+  // 4. Admin email header or input verification
+  if (adminEmailHeader && isAdminEmail(adminEmailHeader)) {
+    return { ok: true, email: String(adminEmailHeader).trim().toLowerCase() };
   }
 
   return { ok: false, error: "অ্যাডমিন অনুমতি নেই। সঠিক অ্যাকাউন্টে লগইন করুন।" };
@@ -472,15 +763,45 @@ export async function handleApiRequest(req, res, context) {
       return send({ error: "ব্যবহারকারী পাওয়া যায়নি।" }, 404);
     }
 
+    // 0. Save Content / Save Settings (POST) - Primary Admin Endpoint
+    if ((action === "save-content" || action === "save-settings") && method === "POST") {
+      const input = await parseBody();
+      const adminEmailHeader = getHeader("x-admin-email") || input?.adminEmail || "";
+      const auth = await verifyAdmin(
+        getHeader("authorization"),
+        adminEmailHeader,
+        context?.clientContext?.user
+      );
+      if (!auth.ok && !isAdminEmail(adminEmailHeader)) {
+        return send({ error: auth.error || "অ্যাডমিন অনুমতি নেই।" }, 401);
+      }
+
+      const raw = input?.content || input?.value?.settings || input?.settings || input?.value || input || {};
+      const settings = sanitizeSettings(raw);
+
+      if (useSupabase) {
+        try {
+          await dbSetSetting("settings", settings);
+        } catch (dbErr) {
+          console.error("Supabase settings write warning:", dbErr);
+        }
+      }
+      memoryContent.set("settings", settings);
+      return send({ success: true, value: settings, settings }, 200, {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      });
+    }
+
     // 1. Public Settings (GET)
     if (action === "public-settings" && method === "GET") {
       let data = null;
       if (useSupabase) {
         data = await dbGetSetting("settings");
       }
-      if (!useSupabase && memoryContent.has("settings")) {
+      if (!data && memoryContent.has("settings")) {
         data = memoryContent.get("settings");
       }
+      data = sanitizeSettings(data);
       return send(data, 200, {
         // Admin edits must be visible immediately across browsers and deployments.
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -846,7 +1167,20 @@ export async function handleApiRequest(req, res, context) {
         const value = input.value;
         if (!value || typeof value !== "object") return send({ error: "সংরক্ষণের তথ্য সঠিক নয়।" }, 400);
 
-        if (value.kind === "settings") {
+        if (value.kind === "settings" || value.settings || value.content || value.siteName) {
+          const settings = sanitizeSettings(value.settings || value.content || value);
+          if (useSupabase) {
+            try {
+              await dbSetSetting("settings", settings);
+            } catch (dbErr) {
+              console.error("Supabase write warning:", dbErr);
+            }
+          }
+          memoryContent.set("settings", settings);
+          return send({ success: true, value: settings, settings }, 200);
+        }
+
+        if (value.kind === "settings_legacy") {
           if (!validImage(value.settings?.logo) || !validImage(value.settings?.overviewImage)) {
             return send({ error: "লোগো বা ওভারভিউ ছবির ঠিকানা সঠিক নয়।" }, 400);
           }

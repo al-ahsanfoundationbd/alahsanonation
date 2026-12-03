@@ -60,6 +60,23 @@ const AdminSettings = () => {
     setForm((current) => ({ ...DEFAULT_BRANDING, ...settings, ...current }));
   }, [settings]);
 
+  const handleImageUpload = (file, callback) => {
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error("ছবির আকার ৩ মেগাবাইটের নিচে হতে হবে।");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        callback(reader.result);
+        toast.success("ছবি লোড হয়েছে। পরিবর্তন স্থায়ী করতে সংরক্ষণ করুন।");
+      }
+    };
+    reader.onerror = () => toast.error("ছবি রিড করা যায়নি।");
+    reader.readAsDataURL(file);
+  };
+
   const updateNested = (parent, field, value) => {
     setForm((prev) => ({
       ...prev,
@@ -103,7 +120,7 @@ const AdminSettings = () => {
           <div className="flex flex-wrap gap-2">
             <Link
               to="/namaz/admin"
-              className="btn btn-sm bg-emerald-600 hover:bg-emerald-700 text-white border-none gap-2"
+              className="btn btn-sm bg-primary hover:bg-blue-600 text-white border-none gap-2"
             >
               <FaUserShield /> নামাজ পোর্টাল কনসোল
             </Link>
@@ -138,13 +155,25 @@ const AdminSettings = () => {
           <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
             <h2 className="text-xl font-bold text-gray-900">১. সাইট পরিচিতি ও থিম</h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700">সাইটের নাম</label>
                 <input
                   type="text"
                   value={form.siteName || ""}
+                  placeholder="আল-আহসান নামাজ পোর্টাল"
                   onChange={(e) => setForm({ ...form, siteName: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700">ফাউন্ডেশনের নাম</label>
+                <input
+                  type="text"
+                  value={form.foundationName || ""}
+                  placeholder="আল আহসান ফাউন্ডেশন বাংলাদেশ"
+                  onChange={(e) => setForm({ ...form, foundationName: e.target.value })}
                   className={inputClass}
                 />
               </div>
@@ -186,6 +215,38 @@ const AdminSettings = () => {
                 onChange={(e) => setForm({ ...form, overview: e.target.value })}
                 className={inputClass}
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                ওভারভিউ সেকশনের ছবি / মসজিদের ছবি
+              </label>
+              <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                <div className="flex-1 w-full space-y-2">
+                  <input
+                    type="text"
+                    value={form.overviewImage || ""}
+                    placeholder="https://images.unsplash.com/... অথবা ছবি ফাইল আপলোড করুন"
+                    onChange={(e) => setForm({ ...form, overviewImage: e.target.value })}
+                    className={inputClass}
+                  />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) {
+                        handleImageUpload(e.target.files[0], (data) => setForm({ ...form, overviewImage: data }));
+                      }
+                    }}
+                    className="file-input file-input-bordered file-input-sm w-full max-w-xs text-xs"
+                  />
+                </div>
+                {form.overviewImage && (
+                  <div className="w-24 h-24 rounded-xl overflow-hidden border border-gray-200 shrink-0 shadow-xs">
+                    <img src={form.overviewImage} alt="Overview preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -381,6 +442,7 @@ const AdminSettings = () => {
                       <input
                         type="text"
                         value={slide.heading || ""}
+                        placeholder="আল-আহসান নামাজ পোর্টাল"
                         onChange={(e) => {
                           const updated = [...form.heroSlides];
                           updated[idx] = { ...slide, heading: e.target.value };
@@ -389,6 +451,63 @@ const AdminSettings = () => {
                         className={inputClass}
                       />
                     </div>
+                    <div>
+                      <label className="text-xs font-semibold text-gray-600">ফাউন্ডেশনের ট্যাগ বা নাম</label>
+                      <input
+                        type="text"
+                        value={slide.foundationName || ""}
+                        placeholder="আল আহসান ফাউন্ডেশন বাংলাদেশ"
+                        onChange={(e) => {
+                          const updated = [...form.heroSlides];
+                          updated[idx] = { ...slide, foundationName: e.target.value };
+                          setForm({ ...form, heroSlides: updated });
+                        }}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600 mb-1 block">
+                      স্লাইডের মসজিদের ছবি (URL বা ডিভাইস থেকে আপলোড)
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                      <div className="flex-1 w-full space-y-2">
+                        <input
+                          type="text"
+                          value={slide.image || ""}
+                          placeholder="https://images.unsplash.com/... অথবা ছবি আপলোড করুন"
+                          onChange={(e) => {
+                            const updated = [...form.heroSlides];
+                            updated[idx] = { ...slide, image: e.target.value };
+                            setForm({ ...form, heroSlides: updated });
+                          }}
+                          className={inputClass}
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            if (e.target.files?.[0]) {
+                              handleImageUpload(e.target.files[0], (data) => {
+                                const updated = [...form.heroSlides];
+                                updated[idx] = { ...slide, image: data };
+                                setForm({ ...form, heroSlides: updated });
+                              });
+                            }
+                          }}
+                          className="file-input file-input-bordered file-input-sm w-full max-w-xs text-xs"
+                        />
+                      </div>
+                      {slide.image && (
+                        <div className="w-20 h-20 rounded-xl overflow-hidden border border-gray-200 shrink-0 shadow-xs">
+                          <img src={slide.image} alt={`Slide ${idx + 1}`} className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs font-semibold text-gray-600">বাটন লেবেল ও লিংক</label>
                       <div className="flex gap-2">
@@ -849,56 +968,56 @@ const AdminSettings = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
               <Link
                 to="/namaz/admin"
-                className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 transition flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-slate-50 border border-gray-200 hover:border-primary/60 hover:bg-sky-50/40 transition flex flex-col justify-between"
               >
                 <div>
-                  <FaUserShield className="text-2xl text-emerald-700 mb-2" />
-                  <h3 className="font-bold text-emerald-950">সুপার অ্যাডমিন ড্যাশবোর্ড</h3>
-                  <p className="text-xs text-emerald-800 mt-1">ঘোষণা, সিস্টেম লগ এবং সামগ্রিক পরিসংখ্যান।</p>
+                  <FaUserShield className="text-2xl text-primary mb-2" />
+                  <h3 className="font-bold text-gray-900">সুপার অ্যাডমিন ড্যাশবোর্ড</h3>
+                  <p className="text-xs text-gray-600 mt-1">ঘোষণা, সিস্টেম লগ এবং সামগ্রিক পরিসংখ্যান।</p>
                 </div>
-                <span className="text-xs font-semibold text-emerald-700 mt-4 inline-flex items-center gap-1">
+                <span className="text-xs font-semibold text-primary mt-4 inline-flex items-center gap-1">
                   কনসোল খুলুন →
                 </span>
               </Link>
 
               <Link
                 to="/namaz"
-                className="p-5 rounded-2xl bg-blue-50 border border-blue-100 hover:bg-blue-100 transition flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-slate-50 border border-gray-200 hover:border-primary/60 hover:bg-sky-50/40 transition flex flex-col justify-between"
               >
                 <div>
-                  <FaClock className="text-2xl text-blue-700 mb-2" />
-                  <h3 className="font-bold text-blue-950">আজকের সময়সূচি</h3>
-                  <p className="text-xs text-blue-800 mt-1">চলমান ওয়াক্ত, পরবর্তী ওয়াক্ত এবং সময় কাউন্টডাউন।</p>
+                  <FaClock className="text-2xl text-primary mb-2" />
+                  <h3 className="font-bold text-gray-900">আজকের সময়সূচি</h3>
+                  <p className="text-xs text-gray-600 mt-1">চলমান ওয়াক্ত, পরবর্তী ওয়াক্ত এবং সময় কাউন্টডাউন।</p>
                 </div>
-                <span className="text-xs font-semibold text-blue-700 mt-4 inline-flex items-center gap-1">
+                <span className="text-xs font-semibold text-primary mt-4 inline-flex items-center gap-1">
                   পরীক্ষা করুন →
                 </span>
               </Link>
 
               <Link
                 to="/namaz/qibla"
-                className="p-5 rounded-2xl bg-amber-50 border border-amber-100 hover:bg-amber-100 transition flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-slate-50 border border-gray-200 hover:border-primary/60 hover:bg-sky-50/40 transition flex flex-col justify-between"
               >
                 <div>
-                  <FaCompass className="text-2xl text-amber-700 mb-2" />
-                  <h3 className="font-bold text-amber-950">কিবলা কম্পাস</h3>
-                  <p className="text-xs text-amber-800 mt-1">কাবার দিক ও দূরত্বের লাইভ হিসাব যাচাই।</p>
+                  <FaCompass className="text-2xl text-primary mb-2" />
+                  <h3 className="font-bold text-gray-900">কিবলা কম্পাস</h3>
+                  <p className="text-xs text-gray-600 mt-1">কাবার দিক ও দূরত্বের লাইভ হিসাব যাচাই।</p>
                 </div>
-                <span className="text-xs font-semibold text-amber-700 mt-4 inline-flex items-center gap-1">
+                <span className="text-xs font-semibold text-primary mt-4 inline-flex items-center gap-1">
                   কিবলা দেখুন →
                 </span>
               </Link>
 
               <Link
                 to="/namaz/notifications"
-                className="p-5 rounded-2xl bg-purple-50 border border-purple-100 hover:bg-purple-100 transition flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-slate-50 border border-gray-200 hover:border-primary/60 hover:bg-sky-50/40 transition flex flex-col justify-between"
               >
                 <div>
-                  <FaBell className="text-2xl text-purple-700 mb-2" />
-                  <h3 className="font-bold text-purple-950">রিমাইন্ডার ও পুশ</h3>
-                  <p className="text-xs text-purple-800 mt-1">ব্রাউজার পুশ ও ইমেইল নোটিফিকেশন চ্যানেল।</p>
+                  <FaBell className="text-2xl text-primary mb-2" />
+                  <h3 className="font-bold text-gray-900">রিমাইন্ডার ও পুশ</h3>
+                  <p className="text-xs text-gray-600 mt-1">ব্রাউজার পুশ ও ইমেইল নোটিফিকেশন চ্যানেল।</p>
                 </div>
-                <span className="text-xs font-semibold text-purple-700 mt-4 inline-flex items-center gap-1">
+                <span className="text-xs font-semibold text-primary mt-4 inline-flex items-center gap-1">
                   রিমাইন্ডার দেখুন →
                 </span>
               </Link>
