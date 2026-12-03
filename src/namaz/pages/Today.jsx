@@ -7,6 +7,7 @@ import { ALL_TIMES, computeDay, currentPrayer, nextPrayer, zonedDateString } fro
 import { clock, countdown, hijriLabel, longDate, prayerLabel } from "../lib/format";
 import { localNumber } from "../i18n";
 import { FALLBACK_METHODS } from "../data/methods";
+import JamaatToday from "../components/JamaatToday";
 
 const Today = () => {
   const { t, lang, activeLocation, locationChosen, prayerOpts, timeZone, settings, supabase } = useNamaz();
@@ -87,6 +88,8 @@ const Today = () => {
           })}
         </ul>
       </section>
+
+      <JamaatToday times={times} today={today} now={now} />
 
       <Card className="grid gap-3 text-sm sm:grid-cols-2">
         <p><span className="text-gray-500 dark:text-slate-400">{t("method")}: </span><strong>{methodName}</strong></p>

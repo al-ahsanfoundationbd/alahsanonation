@@ -8,6 +8,7 @@ import { PRAYERS } from "../lib/prayer";
 import { prayerLabel } from "../lib/format";
 import { VAPID_PUBLIC_KEY, currentSubscription, pushSupported, subscribePush, unsubscribePush } from "../lib/push";
 import { localNumber } from "../i18n";
+import JamaatSettings from "../components/JamaatSettings";
 
 const OFFSETS = [60, 30, 15, 5, 0];
 
@@ -146,6 +147,8 @@ const Notifications = () => {
           <Button variant="outline" onClick={sendTest} disabled={busy}>{t("sendTest")}</Button>
         </div>
       </Card>
+
+      <JamaatSettings channelsOn={Boolean(prefs.id && (prefs.push_enabled || prefs.email_enabled || prefs.in_app_enabled))} />
 
       <Card>
         <SectionTitle>{t("devices")}</SectionTitle>

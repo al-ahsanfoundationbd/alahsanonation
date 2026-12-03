@@ -5,11 +5,12 @@
 // idempotency, consent checks, retries) are tested without a network.
 // =====================================================================
 import { PRAYER_LABELS, computeDay, zonedDateString, zonedParts, addDays, planReminders, formatClock, renderTemplate } from "./prayerCore.js";
+import { jamaatTimesForDay, reminderOffsets } from "./jamaatCore.js";
 
 export const CHANNELS = ["in_app", "email", "push"];
 export const BACKOFF_MINUTES = [1, 5, 15, 60, 180];
 /** A reminder that could not be sent within this window is skipped instead of arriving late. */
-export const STALE_AFTER_MINUTES = { prayer_reminder: 20, jumuah: 30, sehri: 15, iftar: 10, announcement: 24 * 60, test: 30 };
+export const STALE_AFTER_MINUTES = { prayer_reminder: 20, jumuah: 30, sehri: 15, iftar: 10, announcement: 24 * 60, test: 30, jamaat_reminder: 4 };
 
 export const backoffMinutes = (attempt) => BACKOFF_MINUTES[Math.min(Math.max(attempt, 1), BACKOFF_MINUTES.length) - 1];
 
@@ -70,6 +71,59 @@ export function planJobsForUser(adhan, { user, prefs, location, settings, overri
   return rows;
 }
 
+/**
+ * Jamaat reminders for one user: from `lead_minutes` before the jamaat until it
+ * starts, every `repeat_minutes`. Push repeats (each one replaces the last on
+ * the device); email and in-app go once, on the first reminder, so inboxes are
+ * not flooded. Stops early when the user answers (checked at send time).
+ * @param {any} adhan
+ * @param {Record<string, any>} opts
+ */
+export function planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque = null, location, settings, overrides = [], global = {}, now = new Date(), lookaheadHours = 6, graceMinutes = 2, channels }) {
+  if (!jamaat?.enabled) return [];
+  const chans = channels || enabledChannels(prefs, global, user);
+  if (!chans.length || !location) return [];
+  const tz = settings?.timezone_override || location.timezone || "UTC";
+  const from = now.getTime() - graceMinutes * 60000;
+  const to = now.getTime() + lookaheadHours * 3600000;
+  const today = zonedDateString(now, tz);
+  const lang = prefs?.language === "en" ? "en" : "bn";
+  const offsets = reminderOffsets(jamaat.lead_minutes, jamaat.repeat_minutes);
+  const first = offsets[0];
+  const place = mosque?.name || location.label || location.city || "";
+  const rows = [];
+  for (const date of [addDays(today, -1), today, addDays(today, 1)]) {
+    const times = computeDay(adhan, {
+      latitude: location.latitude, longitude: location.longitude, date, settings, overrides, timeZone: tz,
+      locationKey: location.location_key || null,
+    });
+    const [y, m, d] = date.split("-").map(Number);
+    const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const jt = jamaatTimesForDay({ times, date, timeZone: tz, weekday, custom: jamaat.custom_times || {}, mosque });
+    for (const [prayer, at] of Object.entries(jt)) {
+      const isJumuah = prayer === "dhuhr" && weekday === 5;
+      for (const off of offsets) {
+        const fire = at.getTime() - off * 60000;
+        if (fire < from || fire > to) continue;
+        for (const channel of chans) {
+          if (channel !== "push" && off !== first) continue;
+          rows.push({
+            user_id: user.id, channel, kind: "jamaat_reminder", template_key: off === 0 ? "jamaat_now" : "jamaat_reminder",
+            scheduled_at: new Date(fire).toISOString(), max_attempts: 1,
+            idempotency_key: idempotencyKey(user.id, channel, `jamaat:${date}:${prayer}:${off}`),
+            payload: {
+              prayer, prayer_label: PRAYER_LABELS[lang][isJumuah ? "jumuah" : prayer],
+              prayer_time: at.toISOString(), minutes: off, date, timezone: tz, location: place, language: lang,
+              tag: `jamaat:${date}:${prayer}`,
+            },
+          });
+        }
+      }
+    }
+  }
+  return rows;
+}
+
 /** Jobs for a published announcement, one per enabled channel per opted-in user. */
 export function planAnnouncementJobs(announcement, users, global = {}, now = new Date()) {
   const rows = [];
@@ -92,13 +146,15 @@ export function planAnnouncementJobs(announcement, users, global = {}, now = new
 }
 
 /** Reason to skip a claimed job at send time, or null to send it. */
-export function skipReason(job, { prefs, global = {}, profile, emailVerified, now = new Date() }) {
+export function skipReason(job, { prefs, global = {}, profile, emailVerified, jamaat, jamaatAnswered = false, now = new Date() }) {
   if (global.paused) return "notifications paused by administrator";
   if (profile && profile.is_active === false) return "user deactivated";
   if (!prefs) return "no preferences";
   if (prefs.admin_paused) return "user paused by administrator";
   if (job.kind !== "test") {
     if (job.kind === "announcement" && !prefs.announcements_enabled) return "announcements disabled";
+    if (job.kind === "jamaat_reminder" && !jamaat?.enabled) return "jamaat reminders turned off";
+    if (job.kind === "jamaat_reminder" && jamaatAnswered) return "user already answered";
     if (job.channel === "email" && (!prefs.email_enabled || !prefs.email_consent_at)) return "email disabled or no consent";
     if (job.channel === "push" && (!prefs.push_enabled || !prefs.push_consent_at)) return "push disabled or no consent";
     if (job.channel === "in_app" && !prefs.in_app_enabled) return "in-app disabled";
@@ -111,7 +167,7 @@ export function skipReason(job, { prefs, global = {}, profile, emailVerified, no
 }
 
 /** Render title/body (and email html/text) for a job. */
-export function renderJob(job, { templates = [], emailTemplates = [], manageUrl = "" }) {
+export function renderJob(job, { templates = [], emailTemplates = [], manageUrl = "", extraVars = {} }) {
   const p = job.payload || {};
   const lang = p.language === "en" ? "en" : "bn";
   const pick = (list) => list.find((t) => t.template_key === job.template_key && t.language === lang && t.is_active !== false)
@@ -119,13 +175,14 @@ export function renderJob(job, { templates = [], emailTemplates = [], manageUrl 
   const locale = lang === "en" ? "en-GB" : "bn-BD";
   const time = p.prayer_time ? formatClock(new Date(p.prayer_time), p.timezone || "UTC", locale) : "";
   const minutes = p.minutes !== undefined ? new Intl.NumberFormat(locale).format(p.minutes) : "";
-  const vars = { prayer: p.prayer_label || "", time, minutes, location: p.location || "", title: p.title || "", body: p.body || "", manage_url: manageUrl };
+  const vars = { prayer: p.prayer_label || "", time, minutes, location: p.location || "", title: p.title || "", body: p.body || "", manage_url: manageUrl, ...Object.fromEntries(Object.entries(extraVars).filter(([k]) => !k.startsWith("_"))) };
   const tpl = pick(templates) || { title: p.title || "Al Ahsan Namaz Portal", body: p.body || "" };
-  const out = { title: renderTemplate(tpl.title, vars), body: renderTemplate(tpl.body, vars), link: p.link || "/namaz" };
+  const out = { title: renderTemplate(tpl.title, vars), body: renderTemplate(tpl.body, vars), link: extraVars.respond_url || p.link || "/namaz" };
+  if (extraVars._token) out.token = extraVars._token;
   const et = pick(emailTemplates);
   if (et) {
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const htmlVars = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, k === "manage_url" ? v : esc(v)]));
+    const htmlVars = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, k === "manage_url" || k.endsWith("_url") ? v : esc(v)]));
     out.subject = renderTemplate(et.subject, vars);
     out.html = renderTemplate(et.html_body, htmlVars);
     out.text = renderTemplate(et.text_body || et.subject, vars);
@@ -160,7 +217,8 @@ export async function processJob(job, deps) {
   if (reason) {
     return { update: nextJobState(job, { skipped: true, error: reason }, now), logs: [{ status: "skipped", error: reason, provider: null }] };
   }
-  const msg = renderJob(job, deps);
+  const extraVars = deps.extraVars ? await deps.extraVars(job, ctx) : {};
+  const msg = renderJob(job, { ...deps, extraVars });
   let result;
   try {
     result = await deps.send[job.channel](job, msg, ctx);
