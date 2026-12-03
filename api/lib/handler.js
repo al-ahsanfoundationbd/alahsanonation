@@ -48,12 +48,44 @@ const validImage = (value) => {
 };
 
 
+// Server-side signing secret for internal session tokens.
+// Uses ADMIN_SECRET_KEY, or falls back to the server-only Supabase service role key.
+// There is intentionally no hard-coded default: without a server secret no internal
+// token can be issued or accepted.
+function getTokenSecret() {
+  return process.env.ADMIN_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+}
+
 function createToken(payload) {
+  const secret = getTokenSecret();
+  if (!secret) {
+    throw new Error("সার্ভারে ADMIN_SECRET_KEY কনফিগার করা নেই। Vercel Environment Variables-এ যুক্ত করুন।");
+  }
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const body = Buffer.from(JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + 30 * 24 * 3600 })).toString("base64url");
-  const secret = process.env.ADMIN_SECRET_KEY || "ahf-secret-key-2026";
   const signature = crypto.createHmac("sha256", secret).update(`${header}.${body}`).digest("base64url");
   return `${header}.${body}.${signature}`;
+}
+
+// Verifies the HMAC signature and expiry of an internal token. Returns the payload or null.
+export function verifyInternalToken(token) {
+  const secret = getTokenSecret();
+  if (!secret || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const expected = crypto.createHmac("sha256", secret).update(`${parts[0]}.${parts[1]}`).digest();
+  let given;
+  try { given = Buffer.from(parts[2], "base64url"); } catch { return null; }
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], "base64url").toString());
+    if (header?.alg !== "HS256") return null;
+    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
+    if (!payload?.exp || payload.exp * 1000 < Date.now()) return null;
+    return payload;
+  } catch {
+    return null;
+  }
 }
 
 async function verifyAdmin(authHeader, adminEmailHeader, clientUser) {
@@ -82,19 +114,11 @@ async function verifyAdmin(authHeader, adminEmailHeader, clientUser) {
       }
     }
 
-    // Check signed internal JWT
-    try {
-      const parts = token.split(".");
-      if (parts.length === 3) {
-        const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
-        if (payload?.exp && payload.exp * 1000 < Date.now()) {
-          return { ok: false, error: "সেশনের মেয়াদ শেষ হয়েছে। আবার লগইন করুন।" };
-        }
-        if (isAdminEmail(payload?.email) && payload?.role === "admin") {
-          return { ok: true, email: payload.email };
-        }
-      }
-    } catch { /* ignore */ }
+    // Check signed internal JWT (signature + expiry verified)
+    const payload = verifyInternalToken(token);
+    if (payload && isAdminEmail(payload.email) && payload.role === "admin") {
+      return { ok: true, email: payload.email };
+    }
   }
 
   // 3. Secret token fallback (optional ADMIN_SECRET_KEY in server env)
@@ -104,6 +128,23 @@ async function verifyAdmin(authHeader, adminEmailHeader, clientUser) {
   }
 
   return { ok: false, error: "অ্যাডমিন অনুমতি নেই। সঠিক অ্যাকাউন্টে লগইন করুন।" };
+}
+
+// Returns the verified email of the caller (Supabase session or signed internal token), or null.
+async function resolveCallerEmail(authHeader) {
+  if (!authHeader || typeof authHeader !== "string" || !authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice(7).trim();
+  if (isSupabaseConfigured()) {
+    const client = getSupabase();
+    if (client) {
+      try {
+        const { data, error } = await client.auth.getUser(token);
+        if (!error && data?.user?.email) return String(data.user.email).toLowerCase();
+      } catch { /* fall through */ }
+    }
+  }
+  const payload = verifyInternalToken(token);
+  return payload?.email ? String(payload.email).toLowerCase() : null;
 }
 
 async function getEmailConfig(useSupabase) {
@@ -388,8 +429,15 @@ export async function handleApiRequest(req, res, context) {
     // 0.2 Auth Set Password (POST)
     if (action === "auth-set-password" && method === "POST") {
       const input = await parseBody();
-      const email = cleanText(input?.email || ADMIN_EMAIL, 254).toLowerCase();
       const password = String(input?.password || "");
+
+      // Caller must prove identity; the password can only be changed for the
+      // signed-in account itself (previously this endpoint was unauthenticated).
+      const callerEmail = await resolveCallerEmail(getHeader("authorization"));
+      if (!callerEmail) {
+        return send({ error: "পাসওয়ার্ড বদলাতে আগে লগইন করুন।" }, 401);
+      }
+      const email = callerEmail;
 
       if (!password || password.length < 8) {
         return send({ error: "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।" }, 400);
