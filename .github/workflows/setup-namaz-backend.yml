@@ -1,0 +1,108 @@
+# One-click backend setup for the Namaz Portal, runnable from a phone:
+# Actions → "Setup Namaz backend" → Run workflow.
+# Applies the database migrations, creates the cron/link/push secrets that are
+# still missing (values are generated here and never printed), and fills the
+# Vault entries the cron jobs need. Safe to run again.
+# Needs repository secrets SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF.
+name: Setup Namaz backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: "Live site address (used in email links)"
+        default: "https://alahsanonation-yg9f.vercel.app"
+        required: true
+      vapid_subject:
+        description: "Contact email for Web Push"
+        default: "mailto:fakecheckbdtv@gmail.com"
+        required: true
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      API: https://api.supabase.com/v1/projects/${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply database migrations
+        run: |
+          set -euo pipefail
+          for f in supabase/migrations/*.sql; do
+            echo "→ $f"
+            jq -Rs '{query: .}' "$f" > /tmp/q.json
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST "$API/database/query" \
+              -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data @/tmp/q.json)
+            if [ "$code" -ge 300 ]; then echo "::error::$f failed ($code)"; cat /tmp/out.json; exit 1; fi
+          done
+
+      - name: Create missing function secrets
+        env:
+          SITE_URL_IN: ${{ inputs.site_url }}
+          VAPID_SUBJECT_IN: ${{ inputs.vapid_subject }}
+        run: |
+          set -euo pipefail
+          curl -sS --fail-with-body "$API/secrets" -H "Authorization: Bearer $TOKEN" | jq -r '.[].name' > /tmp/have.txt
+          has() { grep -qx "$1" /tmp/have.txt; }
+          echo '[]' > /tmp/new.json
+          add() { jq --arg n "$1" --arg v "$2" '. + [{name:$n, value:$v}]' /tmp/new.json > /tmp/n2 && mv /tmp/n2 /tmp/new.json; }
+          # The cron secret is always (re)generated so the Vault copy below matches it.
+          CRON=$(openssl rand -hex 32); echo "::add-mask::$CRON"; add CRON_SECRET "$CRON"
+          echo "CRON=$CRON" >> "$GITHUB_ENV"
+          has JAMAAT_ACTION_SECRET || { J=$(openssl rand -hex 32); echo "::add-mask::$J"; add JAMAAT_ACTION_SECRET "$J"; }
+          has SITE_URL || add SITE_URL "${SITE_URL_IN%/}"
+          if ! has VAPID_PRIVATE_KEY; then
+            npx --yes web-push generate-vapid-keys --json > /tmp/vapid.json
+            PRIV=$(jq -r .privateKey /tmp/vapid.json); PUB=$(jq -r .publicKey /tmp/vapid.json)
+            echo "::add-mask::$PRIV"
+            add VAPID_PUBLIC_KEY "$PUB"; add VAPID_PRIVATE_KEY "$PRIV"; add VAPID_SUBJECT "$VAPID_SUBJECT_IN"
+            echo "### Web Push public key (not secret)" >> "$GITHUB_STEP_SUMMARY"
+            echo "VAPID_PUBLIC_KEY=$PUB" >> "$GITHUB_STEP_SUMMARY"
+            echo "VAPID_PUBLIC_KEY=$PUB"
+            rm -f /tmp/vapid.json
+          else
+            echo "VAPID keys already set; kept."
+          fi
+          curl -sS --fail-with-body -X POST "$API/secrets" -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" --data @/tmp/new.json > /dev/null
+          jq -r '.[].name' /tmp/new.json | sed 's/^/set: /'
+          rm -f /tmp/new.json
+
+      - name: Fill Vault entries for the cron jobs
+        run: |
+          set -euo pipefail
+          SQL=$(cat <<SQL
+          do \$\$
+          declare _id uuid;
+          begin
+            select id into _id from vault.secrets where name = 'namaz_project_url';
+            if _id is null then perform vault.create_secret('https://${REF}.supabase.co', 'namaz_project_url');
+            else perform vault.update_secret(_id, 'https://${REF}.supabase.co'); end if;
+            _id := null;
+            select id into _id from vault.secrets where name = 'namaz_cron_secret';
+            if _id is null then perform vault.create_secret('${CRON}', 'namaz_cron_secret');
+            else perform vault.update_secret(_id, '${CRON}'); end if;
+          end \$\$;
+          SQL
+          )
+          jq -n --arg q "$SQL" '{query: $q}' > /tmp/q.json
+          curl -sS --fail-with-body -o /dev/null -X POST "$API/database/query" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data @/tmp/q.json
+          rm -f /tmp/q.json
+          echo "Vault ready"
+
+      - name: Check
+        run: |
+          set -euo pipefail
+          cat > /tmp/check.sql <<'SQL'
+          select (select count(*) from cron.job where jobname like 'namaz-%') as cron_jobs,
+                 to_regclass('public.mosques') is not null as mosques_table,
+                 to_regclass('public.notification_jobs') is not null as jobs_table,
+                 (select count(*) from vault.secrets where name like 'namaz_%') as vault_entries;
+          SQL
+          jq -Rs '{query: .}' /tmp/check.sql > /tmp/q.json
+          curl -sS --fail-with-body -X POST "$API/database/query" -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" --data @/tmp/q.json | tee -a "$GITHUB_STEP_SUMMARY"
