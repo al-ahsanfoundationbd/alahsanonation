@@ -6,38 +6,51 @@ import { useNamaz } from "../context/NamazContext";
 import { Button, Card } from "./ui";
 import { pushSupported, subscribePush } from "../lib/push";
 import { announceJamaatChange } from "../hooks/useJamaat";
-import { adhanSoundOn, playAdhan, setAdhanSound, stopAdhan, adhanUrl } from "../lib/adhan";
+import { jamaatPolicy } from "../lib/jamaat";
+import { localNumber } from "../i18n";
 
 const ALL_AT_TIME = { fajr: [0], dhuhr: [0], asr: [0], maghrib: [0], isha: [0] };
+const WANT_KEY = "namaz-want-reminders-v1";
 
 /**
- * "Turn on reminders" in one tap: push on this device (when the browser allows),
- * in-app on, the adhan at the start of every waqt, and jamaat reminders every
- * 5 minutes from the waqt until the jamaat at the user's mosque (or the admin's
- * default mosque). Everything else is managed from the admin panel.
+ * The only thing a user does: give permission. One tap turns on push for this
+ * device (in-app only if the browser blocks it), the adhan at every waqt and
+ * jamaat reminders from the waqt until the jamaat. The rule (every N minutes),
+ * the waqt calendar and the jamaat calendar are all set in the admin panel.
  */
 const OneTapReminder = ({ jamaat }) => {
   const { lang, user, supabase, platform } = useNamaz();
   const L = (bn, en) => (lang === "en" ? en : bn);
   const [busy, setBusy] = useState(false);
-  const [sound, setSound] = useState(adhanSoundOn());
   const { loaded, jp, mosque, reload } = jamaat;
+  const policy = jamaatPolicy(platform?.jamaat_reminders);
+  const every = localNumber(policy.repeat_minutes, lang);
+  const promise = policy.start_from_waqt
+    ? L(`নামাজের ওয়াক্ত শুরু হলেই আজান, তারপর জামাত শুরু হওয়া পর্যন্ত ${every} মিনিট পর পর নোটিফিকেশন।`, `The adhan when the waqt begins, then a notification every ${policy.repeat_minutes} minutes until the jamaat.`)
+    : L(`জামাত শুরু হওয়া পর্যন্ত ${every} মিনিট পর পর নোটিফিকেশন।`, `A notification every ${policy.repeat_minutes} minutes until the jamaat.`);
+
+  const shell = (children, tone = "blue") => (
+    <Card className={tone === "green"
+      ? "border-green-300 bg-green-50/60 dark:border-green-700 dark:bg-green-900/20"
+      : "border-primary/40 bg-gradient-to-br from-blue-50 to-white dark:from-slate-800 dark:to-slate-900"}>
+      <div className="flex flex-wrap items-center justify-between gap-3">{children}</div>
+    </Card>
+  );
+  const Ask = ({ action }) => shell(<>
+    <div className="min-w-0 flex-1">
+      <p className="text-lg font-semibold">🕌 {L("নামাজের রিমাইন্ডার পেতে চাই", "I want prayer reminders")}</p>
+      <p className="text-sm text-gray-600 dark:text-slate-300">{promise} {L("শুধু অনুমতি দিন, বাকি সব নিজে থেকে চলবে।", "Just give permission; everything else runs by itself.")}</p>
+    </div>
+    {action}
+  </>);
 
   if (!user) {
-    return (
-      <Card className="border-primary/40 bg-gradient-to-br from-blue-50 to-white dark:from-slate-800 dark:to-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-lg font-semibold">🔔 {L("নামাজের রিমাইন্ডার", "Prayer reminders")}</p>
-            <p className="text-sm text-gray-600 dark:text-slate-300">{L("ওয়াক্ত হলেই আজান, তারপর জামাত পর্যন্ত ৫ মিনিট পর পর মনে করিয়ে দেওয়া হবে। শুরু করতে লগইন করুন।", "The adhan when the waqt begins, then a reminder every 5 minutes until the jamaat. Sign in to start.")}</p>
-          </div>
-          <Link to="/namaz/login" className="inline-flex min-h-[44px] items-center rounded-xl bg-primary px-5 text-base font-semibold text-white">{L("লগইন করে চালু করুন", "Sign in to turn on")}</Link>
-        </div>
-      </Card>
-    );
+    return <Ask action={
+      <Link to="/namaz/login" onClick={() => { try { localStorage.setItem(WANT_KEY, "1"); } catch { /* ignore */ } }}
+        className="inline-flex min-h-[48px] items-center rounded-xl bg-primary px-6 text-base font-semibold text-white">✅ {L("অনুমতি দিন", "Allow")}</Link>
+    } />;
   }
   if (!loaded) return null;
-  const on = Boolean(jp?.enabled);
 
   const turnOn = async () => {
     setBusy(true);
@@ -45,7 +58,7 @@ const OneTapReminder = ({ jamaat }) => {
       let pushOk = false;
       if (pushSupported()) {
         try { await subscribePush(supabase, user.id); pushOk = true; } catch (e) {
-          if (e?.message === "blocked") toast(L("নোটিফিকেশনের অনুমতি বন্ধ, তাই শুধু অ্যাপের ভেতরে রিমাইন্ডার আসবে।", "Notifications are blocked, so reminders will show inside the app only."), { icon: "ℹ️" });
+          if (e?.message === "blocked") toast(L("ব্রাউজারে নোটিফিকেশন বন্ধ করা আছে, তাই আপাতত অ্যাপ খোলা থাকলে রিমাইন্ডার দেখাবে। ব্রাউজারের সেটিংস থেকে নোটিফিকেশন চালু করে আবার চাপুন।", "Notifications are blocked in this browser, so reminders show while the app is open. Allow notifications in browser settings and tap again."), { icon: "ℹ️", duration: 8000 });
         }
       }
       const { data: current } = await supabase.from("notification_preferences").select("prayer_offsets,push_consent_at").eq("user_id", user.id).maybeSingle();
@@ -55,10 +68,12 @@ const OneTapReminder = ({ jamaat }) => {
       if (pushOk) { prefs.push_enabled = true; prefs.push_consent_at = current?.push_consent_at || new Date().toISOString(); }
       const a = await supabase.from("notification_preferences").upsert(prefs, { onConflict: "user_id" });
       if (a.error) throw a.error;
+      // The rule itself comes from the admin; these values only matter if the admin hands control back to users.
       const b = await supabase.from("jamaat_preferences").upsert({
-        user_id: user.id, enabled: true, start_from_waqt: true, repeat_minutes: 5,
+        user_id: user.id, enabled: true, start_from_waqt: policy.start_from_waqt, repeat_minutes: policy.repeat_minutes,
       }, { onConflict: "user_id" });
       if (b.error) throw b.error;
+      try { localStorage.removeItem(WANT_KEY); } catch { /* ignore */ }
       toast.success(L("আলহামদুলিল্লাহ! রিমাইন্ডার চালু হয়েছে", "Alhamdulillah! Reminders are on"));
       announceJamaatChange(); reload();
     } catch (e) {
@@ -68,51 +83,33 @@ const OneTapReminder = ({ jamaat }) => {
   };
 
   const turnOff = async () => {
+    if (!window.confirm(L("রিমাইন্ডার বন্ধ করবেন?", "Turn reminders off?"))) return;
     setBusy(true);
     const { error } = await supabase.from("jamaat_preferences").update({ enabled: false }).eq("user_id", user.id);
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success(L("জামাত রিমাইন্ডার বন্ধ করা হলো", "Jamaat reminders turned off"));
+    toast.success(L("রিমাইন্ডার বন্ধ করা হলো", "Reminders turned off"));
     announceJamaatChange(); reload();
   };
 
-  const toggleSound = async () => {
-    const next = !sound;
-    setSound(next); setAdhanSound(next);
-    if (next) { if (await playAdhan(adhanUrl(platform))) setTimeout(stopAdhan, 4000); }
-  };
-
-  if (!on) {
-    return (
-      <Card className="border-primary/40 bg-gradient-to-br from-blue-50 to-white dark:from-slate-800 dark:to-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-lg font-semibold">🔔 {L("এক ক্লিকে রিমাইন্ডার চালু করুন", "Turn on reminders in one tap")}</p>
-            <p className="text-sm text-gray-600 dark:text-slate-300">{L("ওয়াক্ত হলেই সুন্দর বার্তাসহ আজান, তারপর জামাত শুরু হওয়া পর্যন্ত ৫ মিনিট পর পর মনে করিয়ে দেওয়া হবে। আর কিছু সেট করতে হবে না।", "A kind message and the adhan when the waqt begins, then a reminder every 5 minutes until the jamaat. Nothing else to set up.")}</p>
-          </div>
-          <Button className="!min-h-[48px] !rounded-xl !px-6 !text-base" onClick={turnOn} disabled={busy}>{busy ? "…" : L("রিমাইন্ডার সেট করুন", "Set reminders")}</Button>
-        </div>
-      </Card>
-    );
+  if (!jp?.enabled) {
+    return <Ask action={
+      <Button className="!min-h-[48px] !rounded-xl !px-6 !text-base" onClick={turnOn} disabled={busy}>{busy ? "…" : `✅ ${L("অনুমতি দিন", "Allow")}`}</Button>
+    } />;
   }
 
-  return (
-    <Card className="border-green-300 bg-green-50/60 dark:border-green-700 dark:bg-green-900/20">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-semibold text-green-800 dark:text-green-200">✅ {L("রিমাইন্ডার চালু আছে", "Reminders are on")}</p>
-          <p className="text-sm text-gray-600 dark:text-slate-300">
-            {mosque ? `🕌 ${mosque.name}` : L("মসজিদ এখনো ঠিক হয়নি — অ্যাডমিন ঠিক করে দিলেই জামাতের রিমাইন্ডার শুরু হবে।", "No mosque yet — jamaat reminders start as soon as the admin sets one.")}
-            {jp.start_from_waqt ? ` · ${L("ওয়াক্ত থেকে জামাত পর্যন্ত", "from the waqt until the jamaat")} · ${lang === "en" ? jp.repeat_minutes : new Intl.NumberFormat("bn-BD").format(jp.repeat_minutes)} ${L("মিনিট পর পর", "min apart")}` : ""}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={toggleSound} aria-pressed={sound}>{sound ? "🔊" : "🔇"} {L("আজানের শব্দ", "Adhan sound")}</Button>
-          <Link to="/namaz/report" className="inline-flex min-h-[40px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium dark:border-slate-600 dark:bg-slate-800">📊 {L("রিপোর্ট", "Report")}</Link>
-          <Button variant="ghost" onClick={turnOff} disabled={busy}>{L("বন্ধ করুন", "Turn off")}</Button>
-        </div>
-      </div>
-    </Card>
-  );
+  return shell(<>
+    <div className="min-w-0 flex-1">
+      <p className="font-semibold text-green-800 dark:text-green-200">✅ {L("রিমাইন্ডার চালু আছে", "Reminders are on")}</p>
+      <p className="text-sm text-gray-600 dark:text-slate-300">
+        {mosque ? `🕌 ${mosque.name} · ` : ""}{promise}
+        {!mosque && <> {L("জামাতের সময় অ্যাডমিন মসজিদ ঠিক করে দিলেই শুরু হবে।", "Jamaat reminders start once the admin sets a mosque.")}</>}
+      </p>
+    </div>
+    <div className="flex flex-wrap gap-2">
+      <Link to="/namaz/report" className="inline-flex min-h-[40px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium dark:border-slate-600 dark:bg-slate-800">📊 {L("আমার রিপোর্ট", "My report")}</Link>
+      <Button variant="ghost" onClick={turnOff} disabled={busy}>{L("বন্ধ করুন", "Turn off")}</Button>
+    </div>
+  </>, "green");
 };
 export default OneTapReminder;

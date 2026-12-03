@@ -7,6 +7,11 @@ import { Button, Card, Field, Notice, SectionTitle, Toggle, inputCls } from "../
 import { JAMAAT_KEYS, isValidJamaatSpec } from "../lib/jamaat";
 import { prayerLabel } from "../lib/format";
 import SetupGuide from "../components/SetupGuide";
+import { JAMAAT_REPEATS, jamaatPolicy } from "../lib/jamaat";
+import { computeDay, DEFAULT_SETTINGS } from "../lib/prayer";
+import { BD_DISTRICTS } from "../data/bangladesh";
+import { locationKey } from "../context/NamazContext";
+import { localNumber } from "../i18n";
 
 const useL = () => { const { lang } = useNamaz(); return (bn, en) => (lang === "bn" ? bn : en); };
 const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
@@ -433,6 +438,151 @@ function JamaatCalendarAdmin() {
   );
 }
 
+// ---------------------------------------------------------------- Waqt calendar (when each waqt begins)
+const WAQT_KEYS = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+const WAQT_RE = /^(?:([01]?\d|2[0-3]):([0-5]\d)|([+-])(\d{1,3}))$/;
+const hhmm = (d, tz) => (d ? new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(d) : "");
+/** "05:12" = fixed start time, "+3" / "-2" = shift the calculated time. */
+const parseWaqtCell = (v) => {
+  const m = WAQT_RE.exec(String(v || "").trim());
+  if (!m) return null;
+  if (m[1] !== undefined) return { fixed_time: `${m[1].padStart(2, "0")}:${m[2]}`, offset_minutes: null };
+  const n = Number(m[4]) * (m[3] === "-" ? -1 : 1);
+  return n ? { fixed_time: null, offset_minutes: n } : null;
+};
+const cellOf = (row) => (row.fixed_time ? String(row.fixed_time).slice(0, 5) : row.offset_minutes > 0 ? `+${row.offset_minutes}` : String(row.offset_minutes));
+
+function WaqtCalendarAdmin() {
+  const { supabase, lang, platform } = useNamaz();
+  const L = useL();
+  const d = new Date();
+  const [ym, setYm] = useState({ year: d.getFullYear(), month: d.getMonth() + 1 });
+  const [area, setArea] = useState("");          // "" = every area
+  const [saved, setSaved] = useState({});
+  const [draft, setDraft] = useState({});
+  const [bulk, setBulk] = useState({ from: "", to: "", prayer: "fajr", value: "" });
+  const [busy, setBusy] = useState(false);
+  const days = monthDays(ym);
+  const district = BD_DISTRICTS.find((x) => x.name === area) || null;
+  const key = district ? locationKey({ country_code: "BD", district: district.name }) : null;
+  const def = platform?.default_location || { latitude: 23.8103, longitude: 90.4125, timezone: "Asia/Dhaka" };
+  const tz = district ? "Asia/Dhaka" : def.timezone || "Asia/Dhaka";
+  const lat = district ? district.lat : def.latitude;
+  const lng = district ? district.lng : def.longitude;
+  const calc = { ...DEFAULT_SETTINGS, ...(platform?.default_calculation || {}) };
+  const computed = Object.fromEntries(days.map((day) => {
+    try { return [day, computeDay({ latitude: lat, longitude: lng, date: day, timeZone: tz, settings: calc, overrides: [] })]; } catch { return [day, {}]; }
+  }));
+
+  const load = useCallback(async () => {
+    let q = supabase.from("prayer_time_overrides").select("*").eq("from_calendar", true).gte("start_date", days[0]).lte("start_date", days[days.length - 1]);
+    q = key ? q.eq("location_key", key) : q.is("location_key", null);
+    const { data, error } = await q;
+    if (error) return toast.error(error.message);
+    const map = {};
+    for (const r of data || []) { const day = String(r.start_date).slice(0, 10); map[day] = { ...(map[day] || {}), [r.prayer]: cellOf(r) }; }
+    setSaved(map); setDraft(map);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase, key, ym]);
+  useEffect(() => { load(); }, [load]);
+
+  const set = (day, k, v) => setDraft((x) => ({ ...x, [day]: { ...(x[day] || {}), [k]: v } }));
+  const applyBulk = () => {
+    if (!bulk.from || !bulk.to || !parseWaqtCell(bulk.value)) return toast.error(L("শুরু ও শেষ তারিখ এবং সময় (যেমন 05:10) বা মিনিট (+2 / -1) দিন", "Give dates and a time (05:10) or minutes (+2 / -1)"));
+    setDraft((x) => { const n = { ...x }; for (const day of days) if (day >= bulk.from && day <= bulk.to) n[day] = { ...(n[day] || {}), [bulk.prayer]: bulk.value.trim() }; return n; });
+    toast(L("নিচের ঘরগুলো পূরণ হয়েছে, \"সংরক্ষণ\" চাপুন", "Filled below — press Save"), { icon: "✍️" });
+  };
+  const save = async () => {
+    const rows = [];
+    for (const day of days) for (const k of WAQT_KEYS) {
+      const v = String(draft[day]?.[k] || "").trim();
+      if (!v) continue;
+      const parsed = parseWaqtCell(v);
+      if (!parsed) return toast.error(`${day} · ${prayerLabel(k, lang)}: "05:10" / "+2" / "-1"`);
+      rows.push({ location_key: key, prayer: k, start_date: day, end_date: day, ...parsed, from_calendar: true, note: L("ওয়াক্ত ক্যালেন্ডার", "Waqt calendar") });
+    }
+    setBusy(true);
+    let del = supabase.from("prayer_time_overrides").delete().eq("from_calendar", true).gte("start_date", days[0]).lte("start_date", days[days.length - 1]);
+    del = key ? del.eq("location_key", key) : del.is("location_key", null);
+    const a = await del;
+    if (a.error) { setBusy(false); return toast.error(a.error.message); }
+    if (rows.length) { const b = await supabase.from("prayer_time_overrides").insert(rows); if (b.error) { setBusy(false); return toast.error(b.error.message); } }
+    setBusy(false);
+    toast.success(L("ওয়াক্তের ক্যালেন্ডার সংরক্ষণ হয়েছে। অ্যাপ ও রিমাইন্ডার নতুন সময় ধরবে।", "Waqt calendar saved. The app and reminders use the new times."));
+    load();
+  };
+  const shift = (n) => setYm(({ year, month }) => { const m = month + n; return { year: year + Math.floor((m - 1) / 12), month: ((m - 1 + 1200) % 12) + 1 }; });
+
+  return (
+    <Card>
+      <SectionTitle right={<div className="flex gap-2"><Button variant="outline" onClick={() => shift(-1)}>‹</Button><span className="self-center text-sm font-medium">{ym.year}-{String(ym.month).padStart(2, "0")}</span><Button variant="outline" onClick={() => shift(1)}>›</Button></div>}>
+        🕰️ {L("ওয়াক্ত শুরুর ক্যালেন্ডার", "Waqt start calendar")}
+      </SectionTitle>
+      <p className="mb-3 text-xs text-gray-500">{L("ধূসর লেখা হলো হিসাব করা সময়। কোনো দিনের ওয়াক্ত শুরুর সময় বদলাতে ঘরে সময় লিখুন (যেমন 05:10), অথবা হিসাবের সাথে মিনিট যোগ/বিয়োগ করুন (+2 / -1)। খালি ঘরে হিসাবের সময়ই থাকবে। সংরক্ষণ করলে অ্যাপ, আজান আর সব রিমাইন্ডার নিজে থেকেই নতুন সময় ধরবে।", "Grey text is the calculated time. To change when a waqt begins on a day, type a time (05:10) or shift it by minutes (+2 / -1). Empty cells keep the calculated time. The app, adhan and reminders follow automatically.")}</p>
+      <Field label={L("এলাকা", "Area")}>
+        <select className={`${inputCls} max-w-sm`} value={area} onChange={(e) => setArea(e.target.value)}>
+          <option value="">{L("— সব এলাকা —", "— Every area —")}</option>
+          {BD_DISTRICTS.map((x) => <option key={x.name} value={x.name}>{lang === "bn" ? x.bn : x.name}</option>)}
+        </select>
+      </Field>
+      <div className="my-4 grid gap-2 rounded-xl border border-dashed border-gray-300 p-3 sm:grid-cols-5 dark:border-slate-600">
+        <Field label={L("শুরুর তারিখ", "From")}><input type="date" className={inputCls} min={days[0]} max={days[days.length - 1]} value={bulk.from} onChange={(e) => setBulk({ ...bulk, from: e.target.value })} /></Field>
+        <Field label={L("শেষ তারিখ", "To")}><input type="date" className={inputCls} min={days[0]} max={days[days.length - 1]} value={bulk.to} onChange={(e) => setBulk({ ...bulk, to: e.target.value })} /></Field>
+        <Field label={L("ওয়াক্ত", "Prayer")}><select className={inputCls} value={bulk.prayer} onChange={(e) => setBulk({ ...bulk, prayer: e.target.value })}>{WAQT_KEYS.map((k) => <option key={k} value={k}>{prayerLabel(k, lang)}</option>)}</select></Field>
+        <Field label={L("সময় বা মিনিট", "Time or minutes")}><input className={inputCls} placeholder="05:10 / +2" value={bulk.value} onChange={(e) => setBulk({ ...bulk, value: e.target.value })} /></Field>
+        <div className="flex items-end"><Button variant="outline" className="w-full" onClick={applyBulk}>{L("একসাথে বসান", "Fill range")}</Button></div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[820px] text-xs">
+          <thead><tr className="text-gray-500"><th className="p-1 text-start">{L("তারিখ", "Date")}</th>{WAQT_KEYS.map((k) => <th key={k} className="p-1 text-start">{prayerLabel(k, lang)}</th>)}</tr></thead>
+          <tbody>
+            {days.map((day) => (
+              <tr key={day} className={`border-t border-gray-100 dark:border-slate-800 ${saved[day] ? "bg-amber-50 dark:bg-amber-500/10" : ""}`}>
+                <td className="p-1 font-medium">{localNumber(Number(day.slice(8)), lang)}</td>
+                {WAQT_KEYS.map((k) => (
+                  <td key={k} className="p-1"><input className={`${inputCls} !px-2 !py-1`} placeholder={hhmm(computed[day]?.[k], tz)} value={draft[day]?.[k] || ""} onChange={(e) => set(day, k, e.target.value)} aria-label={`${day} ${k}`} /></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Button className="mt-4" onClick={save} disabled={busy}>{busy ? "…" : L("সংরক্ষণ", "Save")}</Button>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- Jamaat reminder rule (one rule for everyone)
+function JamaatRuleAdmin() {
+  const { isSuperAdmin } = useNamaz();
+  const L = useL();
+  const [settings, save] = usePlatform();
+  const cur = jamaatPolicy(settings.jamaat_reminders);
+  const [form, setForm] = useState(null);
+  const f = form || cur;
+  return (
+    <Card>
+      <SectionTitle>⏱️ {L("জামাত রিমাইন্ডারের নিয়ম", "Jamaat reminder rule")}</SectionTitle>
+      <p className="mb-2 text-xs text-gray-500">{L("গ্রাহকরা শুধু \"অনুমতি দিন\" চাপেন; কখন থেকে আর কত মিনিট পর পর নোটিফিকেশন যাবে, তা এখান থেকে সবার জন্য ঠিক হয়।", "Users only tap \"Allow\"; when reminders start and how often they repeat is set here for everyone.")}</p>
+      <Toggle label={L("নিয়ম অ্যাডমিন ঠিক করবে (গ্রাহক বদলাতে পারবে না)", "Admin sets the rule (users can't change it)")} checked={f.admin_controlled} disabled={!isSuperAdmin} onChange={(v) => setForm({ ...f, admin_controlled: v })} />
+      <Toggle label={L("ওয়াক্ত শুরু থেকেই রিমাইন্ডার (প্রথমটায় আজান)", "Start at the waqt (first one with the adhan)")} checked={f.start_from_waqt} disabled={!isSuperAdmin} onChange={(v) => setForm({ ...f, start_from_waqt: v })} />
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        <Field label={L("কত মিনিট পর পর", "Repeat every")}>
+          <select className={inputCls} disabled={!isSuperAdmin} value={f.repeat_minutes} onChange={(e) => setForm({ ...f, repeat_minutes: Number(e.target.value) })}>
+            {JAMAAT_REPEATS.map((n) => <option key={n} value={n}>{localNumber(n, "bn")} {L("মিনিট", "minutes")}</option>)}
+          </select>
+        </Field>
+        <Field label={L("জামাতের সর্বোচ্চ কত মিনিট আগে থেকে", "At most this many minutes before the jamaat")} hint={L("ওয়াক্ত আর জামাতের মাঝে অনেক সময় থাকলে (যেমন এশা) এর আগে থেকে শুরু হবে না", "Stops long gaps (e.g. Isha) from starting too early")}>
+          <input type="number" min={15} max={240} className={inputCls} disabled={!isSuperAdmin} value={f.max_window_minutes} onChange={(e) => setForm({ ...f, max_window_minutes: Number(e.target.value) })} />
+        </Field>
+      </div>
+      {isSuperAdmin
+        ? <Button className="mt-3" onClick={async () => { if (await save("jamaat_reminders", jamaatPolicy(f), true)) setForm(null); }}>{L("সংরক্ষণ", "Save")}</Button>
+        : <p className="mt-2 text-xs text-gray-500">{L("শুধু সুপার অ্যাডমিন বদলাতে পারেন।", "Super admin only.")}</p>}
+    </Card>
+  );
+}
+
 // ---------------------------------------------------------------- Adhan
 function AdhanAdmin() {
   const { isSuperAdmin } = useNamaz();
@@ -688,7 +838,7 @@ const AdminDashboard = () => {
   const { t, isSuperAdmin } = useNamaz();
   const L = useL();
   const tabs = [
-    ["", L("সারসংক্ষেপ", "Overview")], ["users", L("ব্যবহারকারী", "Users")], ["prayer", L("নামাজ ও হিসাব", "Prayer & calculation")], ["mosques", L("মসজিদ ও জামাত", "Mosques & jamaat")], ["jamaat-calendar", L("জামাত ক্যালেন্ডার", "Jamaat calendar")],
+    ["", L("সারসংক্ষেপ", "Overview")], ["users", L("ব্যবহারকারী", "Users")], ["prayer", L("নামাজ ও হিসাব", "Prayer & calculation")], ["waqt-calendar", L("ওয়াক্ত ক্যালেন্ডার", "Waqt calendar")], ["mosques", L("মসজিদ ও জামাত", "Mosques & jamaat")], ["jamaat-calendar", L("জামাত ক্যালেন্ডার", "Jamaat calendar")],
     ["notifications", L("নোটিফিকেশন ও শিডিউলার", "Notifications & scheduler")], ["templates", L("টেমপ্লেট", "Templates")],
     ["announcements", L("ঘোষণা", "Announcements")], ["ramadan", L("রমজান", "Ramadan")], ["platform", L("প্ল্যাটফর্ম ও নিরাপত্তা", "Platform & security")],
   ];
@@ -708,7 +858,8 @@ const AdminDashboard = () => {
           <Route index element={<Overview />} />
           <Route path="users" element={<Users />} />
           <Route path="prayer" element={<Prayer />} />
-          <Route path="mosques" element={<><Mosques /><AdhanAdmin /></>} />
+          <Route path="waqt-calendar" element={<WaqtCalendarAdmin />} />
+          <Route path="mosques" element={<><Mosques /><JamaatRuleAdmin /><AdhanAdmin /></>} />
           <Route path="jamaat-calendar" element={<JamaatCalendarAdmin />} />
           <Route path="notifications" element={<NotificationsAdmin />} />
           <Route path="templates" element={<Templates />} />

@@ -71,12 +71,12 @@ export function reminderOffsets(lead = 30, repeat = 5) {
  * repeat 5 -> [23, 18, 13, 8, 3, 0].
  * @param {Date|null} waqt @param {Date} jamaatAt @param {number} repeat
  */
-export function waqtReminderOffsets(waqt, jamaatAt, repeat = 5) {
+export function waqtReminderOffsets(waqt, jamaatAt, repeat = 5, maxWindow = MAX_WAQT_WINDOW_MINUTES) {
   const r = JAMAAT_REPEATS.includes(Number(repeat)) ? Number(repeat) : 5;
   if (!waqt || !jamaatAt) return [0];
   let span = Math.floor((jamaatAt.getTime() - waqt.getTime()) / 60000);
   if (span <= 0) return [0];
-  span = Math.min(span, MAX_WAQT_WINDOW_MINUTES);
+  span = Math.min(span, Number(maxWindow) > 0 ? Number(maxWindow) : MAX_WAQT_WINDOW_MINUTES);
   const out = [];
   for (let m = span; m > 0; m -= r) out.push(m);
   out.push(0);
@@ -125,4 +125,32 @@ export async function verifyJamaatToken(fields, secret, now = new Date()) {
   let diff = 0;
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ String(fields.s).charCodeAt(i);
   return diff === 0;
+}
+
+/**
+ * The admin's rule for jamaat reminders (platform setting `jamaat_reminders`).
+ * With `admin_controlled` (the default) every user gets the same rule and only
+ * gives permission; otherwise users may change start/repeat themselves.
+ */
+export const JAMAAT_POLICY_DEFAULT = Object.freeze({ admin_controlled: true, start_from_waqt: true, repeat_minutes: 5, max_window_minutes: MAX_WAQT_WINDOW_MINUTES });
+export function jamaatPolicy(value) {
+  const v = value && typeof value === "object" ? value : {};
+  const repeat = JAMAAT_REPEATS.includes(Number(v.repeat_minutes)) ? Number(v.repeat_minutes) : JAMAAT_POLICY_DEFAULT.repeat_minutes;
+  const win = Number(v.max_window_minutes);
+  return {
+    admin_controlled: v.admin_controlled !== false,
+    start_from_waqt: v.start_from_waqt !== false,
+    repeat_minutes: repeat,
+    max_window_minutes: Number.isFinite(win) && win >= 15 && win <= 240 ? Math.round(win) : JAMAAT_POLICY_DEFAULT.max_window_minutes,
+  };
+}
+
+/** A user's jamaat preferences with the admin's rule applied. */
+export function effectiveJamaatPrefs(jp, policyValue) {
+  if (!jp) return jp;
+  const p = jamaatPolicy(policyValue);
+  const base = { ...jp, max_window_minutes: p.max_window_minutes };
+  if (!p.admin_controlled) return base;
+  // Jamaat times then come only from the mosque and the admin's calendar.
+  return { ...base, start_from_waqt: p.start_from_waqt, repeat_minutes: p.repeat_minutes, custom_times: {} };
 }

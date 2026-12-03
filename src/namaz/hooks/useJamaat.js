@@ -3,13 +3,14 @@
 // changes applied, and the answers they already gave.
 import { useCallback, useEffect, useState } from "react";
 import { useNamaz } from "../context/NamazContext";
-import { mosqueForDate, pickMosque } from "../lib/jamaat";
+import { effectiveJamaatPrefs, mosqueForDate, pickMosque } from "../lib/jamaat";
 
 export const JAMAAT_CHANGED = "namaz-jamaat-changed";
 export const announceJamaatChange = () => window.dispatchEvent(new Event(JAMAAT_CHANGED));
 
 export function useJamaat(date) {
-  const { user, supabase } = useNamaz();
+  const { user, supabase, platform } = useNamaz();
+  const policy = platform?.jamaat_reminders;
   const [state, setState] = useState({ loaded: false, jp: null, mosque: null, answers: {} });
 
   const load = useCallback(async () => {
@@ -20,13 +21,14 @@ export function useJamaat(date) {
       supabase.from("mosque_jamaat_calendar").select("mosque_id,jamaat_date,jamaat_times,note").eq("jamaat_date", date),
       supabase.from("jamaat_responses").select("prayer,response").eq("user_id", user.id).eq("prayer_date", date),
     ]);
-    const jp = p.data || null;
+    // The admin's rule (from the waqt, every N minutes) wins over old per-user values.
+    const jp = effectiveJamaatPrefs(p.data || null, policy);
     const base = jp ? pickMosque(jp, m.data || []) : (m.data || []).find((x) => x.is_default) || null;
     setState({
       loaded: true, jp, mosque: mosqueForDate(base, c.data || [], date),
       answers: Object.fromEntries((r.data || []).map((x) => [x.prayer, x.response])),
     });
-  }, [supabase, user, date]);
+  }, [supabase, user, date, policy]);
   useEffect(() => { load(); }, [load]);
   // Other parts of the portal announce changes (an answer, reminders turned on/off).
   useEffect(() => {

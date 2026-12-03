@@ -4,7 +4,7 @@
 import * as adhan from "npm:adhan@4.4.3";
 import { adminClient, corsHeaders, enqueue, healthLog, isCronAuthorized, json, platformSettings } from "../_shared/server.ts";
 import { enabledChannels, planAnnouncementJobs, planUserJobs } from "../_shared/notifyCore.js";
-import { pickMosque } from "../_shared/jamaatCore.js";
+import { jamaatPolicy, pickMosque } from "../_shared/jamaatCore.js";
 
 const PAGE = 500;
 
@@ -24,6 +24,8 @@ Deno.serve(async (req) => {
     const ramadan = settings.ramadan || {};
     const defaultLoc = settings.default_location || null;
     const defaultCalc = settings.default_calculation || {};
+    // The admin decides how jamaat reminders run (from the waqt, every N minutes).
+    const policy = jamaatPolicy(settings.jamaat_reminders);
     const { data: overrides } = await db.from("prayer_time_overrides").select("*").eq("is_active", true);
     const { data: mosques } = await db.from("mosques").select("id,name,jamaat_times,is_default").eq("is_active", true);
     // Admin's date-wise jamaat calendar around today (covers every timezone).
@@ -61,7 +63,7 @@ Deno.serve(async (req) => {
         // The user's mosque, else the admin's default mosque.
         const mosque = jamaat ? pickMosque(jamaat, mosques || []) : null;
         rows.push(...planUserJobs(adhan, {
-          user, prefs: p, jamaat, mosque, calendar: calendar || [], location: loc, settings: cs, overrides: overrides || [],
+          user, prefs: p, jamaat, policy, mosque, calendar: calendar || [], location: loc, settings: cs, overrides: overrides || [],
           global, ramadan, now, lookaheadHours: lookahead, channels,
         }));
         users++;
