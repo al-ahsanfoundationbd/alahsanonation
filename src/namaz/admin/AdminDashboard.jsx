@@ -1,11 +1,12 @@
 /* eslint-disable react/prop-types */
 import { useCallback, useEffect, useState } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { Link, NavLink, Route, Routes } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useNamaz } from "../context/NamazContext";
 import { Button, Card, Field, Notice, SectionTitle, Toggle, inputCls } from "../components/ui";
 import { JAMAAT_KEYS, isValidJamaatSpec } from "../lib/jamaat";
 import { prayerLabel } from "../lib/format";
+import SetupGuide from "../components/SetupGuide";
 
 const useL = () => { const { lang } = useNamaz(); return (bn, en) => (lang === "bn" ? bn : en); };
 const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
@@ -262,7 +263,38 @@ function Mosques() {
     if (error) return toast.error(error.message);
     toast.success("✓"); setForm(EMPTY_MOSQUE); setEditing(null); reload();
   };
+  const FIVE = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+  const guideSteps = [
+    {
+      title: L("মসজিদের নাম ও এলাকা লিখুন", "Enter the mosque name and area"),
+      body: L("নিচের ফর্মে মসজিদের নাম (আবশ্যক) ও এলাকা লিখুন, যাতে ব্যবহারকারীরা সহজে চিনতে পারেন। যেমন: \"বায়তুল আমান জামে মসজিদ\" — এলাকা \"মিরপুর ১০\"।", "Type the mosque name (required) and area in the form below so users can recognise it, e.g. \"Baitul Aman Jame Masjid\", area \"Mirpur 10\"."),
+      done: rows.length > 0,
+    },
+    {
+      title: L("পাঁচ ওয়াক্তের জামাতের সময় দিন", "Fill in jamaat times for all five prayers"),
+      body: L("২৪ ঘণ্টার ধরনে লিখুন: ফজর 05:30, যোহর 13:30, আসর 16:45, এশা 20:15। মাগরিবের জন্য \"+5\" লিখলে প্রতিদিন আজানের ৫ মিনিট পর ধরা হবে। জুমার সময়ও দিন (যেমন 13:15)। ইংরেজি সংখ্যা ব্যবহার করুন।", "Use 24-hour time: Fajr 05:30, Dhuhr 13:30, Asr 16:45, Isha 20:15. For Maghrib, \"+5\" means 5 minutes after the adhan every day. Add the Jumuah time too (e.g. 13:15)."),
+      done: rows.some((m) => FIVE.every((k) => m.jamaat_times?.[k])),
+    },
+    {
+      title: L("\"যোগ করুন\" চেপে সংরক্ষণ করুন এবং টগল চালু রাখুন", "Press Add and keep the toggle on"),
+      body: L("তালিকায় মসজিদের ডান পাশের টগল চালু থাকলে তবেই ব্যবহারকারীরা মসজিদটি দেখতে পাবেন। সময় বদলালে ✎ চেপে আপডেট করুন, নতুন সময় থেকেই রিমাইন্ডার যাবে।", "Users only see mosques whose toggle is on. When times change, tap ✎ and update; reminders follow the new times."),
+      done: rows.some((m) => m.is_active),
+    },
+    {
+      title: L("ব্যবহারকারীদের মসজিদ বেছে নিতে বলুন", "Ask users to pick their mosque"),
+      body: L("প্রত্যেক ব্যবহারকারী \"নোটিফিকেশন\" পেজে গিয়ে পুশ চালু করবেন এবং \"জামাতের রিমাইন্ডার\" অংশে এই মসজিদ বেছে সংরক্ষণ করবেন। নিজেও একবার করে পরীক্ষা করে নিন।", "Each user opens the Notifications page, enables push and selects this mosque under Jamaat reminders. Try it yourself once too."),
+      action: <Link to="/namaz/notifications" className="inline-flex min-h-[40px] items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">🔔 {L("নোটিফিকেশন পেজে যান", "Open Notifications page")}</Link>,
+    },
+  ];
   return (
+    <div className="space-y-4">
+    <SetupGuide
+      lang={lang}
+      title={L("মসজিদ ও জামাত সেটআপ গাইড", "Mosque & jamaat setup guide")}
+      doneLabel={L("সেটআপ সম্পন্ন", "Setup complete")}
+      steps={guideSteps}
+      tip={L("একাধিক মসজিদ যোগ করা যায়। কোনো মসজিদ সাময়িক বন্ধ রাখতে মুছে না ফেলে টগল বন্ধ করুন; যাঁরা সেটি বেছে নিয়েছেন তাঁদের সেটিংস থেকে যাবে।", "You can add several mosques. To pause one, switch its toggle off instead of deleting it so users' choices are kept.")}
+    />
     <Card>
       <SectionTitle>🕌 {L("মসজিদ ও জামাতের সময়", "Mosques & jamaat times")}</SectionTitle>
       <p className="mb-3 text-xs text-gray-500">{L("ব্যবহারকারীরা এখান থেকে নিজের মসজিদ বেছে নেবেন, রিমাইন্ডার এই জামাতের সময় ধরে যাবে। সময় ২৪ ঘণ্টা ধরনে (১৩:৩০) অথবা \"+১০\" (ওয়াক্ত শুরুর ১০ মিনিট পর)।", "Users pick their mosque here and reminders follow these jamaat times. Use 24-hour time (13:30) or \"+10\" (10 minutes after the waqt begins).")}</p>
@@ -298,6 +330,7 @@ function Mosques() {
         ))}
       </ul>
     </Card>
+    </div>
   );
 }
 

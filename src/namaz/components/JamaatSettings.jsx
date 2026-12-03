@@ -10,7 +10,7 @@ import { localNumber } from "../i18n";
 const EMPTY = { enabled: false, mosque_id: null, custom_times: {}, lead_minutes: 30, repeat_minutes: 5 };
 
 /** Jamaat reminders: pick a mosque (or your own times) and how early to start reminding. */
-const JamaatSettings = ({ channelsOn }) => {
+const JamaatSettings = ({ channelsOn, onSaved }) => {
   const { lang, user, supabase } = useNamaz();
   const L = (bn, en) => (lang === "en" ? en : bn);
   const [mosques, setMosques] = useState([]);
@@ -46,7 +46,7 @@ const JamaatSettings = ({ channelsOn }) => {
     }, { onConflict: "user_id" });
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success(L("জামাত রিমাইন্ডার সংরক্ষণ হয়েছে", "Jamaat reminders saved")); load();
+    toast.success(L("জামাত রিমাইন্ডার সংরক্ষণ হয়েছে", "Jamaat reminders saved")); load(); onSaved?.();
   };
 
   return (
