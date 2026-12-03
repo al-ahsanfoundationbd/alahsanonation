@@ -1,0 +1,53 @@
+/* eslint-disable react-refresh/only-export-components, react/prop-types */
+import { Suspense, lazy } from "react";
+import { Navigate } from "react-router-dom";
+import { NamazProvider, useNamaz } from "./context/NamazContext";
+import PortalLayout from "./components/PortalLayout";
+import { Spinner } from "./components/ui";
+
+// Portal pages are code-split so the donation site does not download them.
+const Today = lazy(() => import("./pages/Today"));
+const Calendar = lazy(() => import("./pages/Calendar"));
+const Qibla = lazy(() => import("./pages/Qibla"));
+const Tracker = lazy(() => import("./pages/Tracker"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const Inbox = lazy(() => import("./pages/Inbox"));
+const AdminDashboard = lazy(() => import("./admin/AdminDashboard"));
+const auth = (name) => lazy(() => import("./pages/Auth").then((m) => ({ default: m[name] })));
+const Login = auth("NamazLogin");
+const Register = auth("NamazRegister");
+const Forgot = auth("NamazForgotPassword");
+const Reset = auth("NamazResetPassword");
+const Profile = auth("NamazProfile");
+
+const S = ({ children }) => <Suspense fallback={<div className="py-16 text-center"><Spinner /></div>}>{children}</Suspense>;
+
+/** Only signed-in admins / super admins (roles from the database, enforced again by RLS). */
+function RequireAdmin({ children }) {
+  const { ready, user, roles, isAdmin } = useNamaz();
+  if (!ready || (user && roles.length === 0)) return <div className="py-16 text-center"><Spinner /></div>;
+  if (!user) return <Navigate to="/namaz/login" replace />;
+  if (!isAdmin) return <Navigate to="/namaz" replace />;
+  return children;
+}
+
+export const namazRoute = {
+  path: "namaz",
+  element: <NamazProvider><PortalLayout /></NamazProvider>,
+  children: [
+    { index: true, element: <S><Today /></S> },
+    { path: "calendar", element: <S><Calendar /></S> },
+    { path: "qibla", element: <S><Qibla /></S> },
+    { path: "tracker", element: <S><Tracker /></S> },
+    { path: "settings", element: <S><Settings /></S> },
+    { path: "notifications", element: <S><Notifications /></S> },
+    { path: "inbox", element: <S><Inbox /></S> },
+    { path: "login", element: <S><Login /></S> },
+    { path: "register", element: <S><Register /></S> },
+    { path: "forgot-password", element: <S><Forgot /></S> },
+    { path: "reset-password", element: <S><Reset /></S> },
+    { path: "profile", element: <S><Profile /></S> },
+    { path: "admin/*", element: <RequireAdmin><S><AdminDashboard /></S></RequireAdmin> },
+  ],
+};

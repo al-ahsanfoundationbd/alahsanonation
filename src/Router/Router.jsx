@@ -17,6 +17,7 @@ import PrivateRoute from "./PrivateRoute";
 import AdminRoute from "./AdminRoute";
 import AdminSettings from "../Pages/AdminSettings";
 import DonateMoney from "../Pages/DonateMoney";
+import { namazRoute } from "../namaz/routes";
 
 const router = createBrowserRouter(
   [
@@ -156,6 +157,7 @@ const router = createBrowserRouter(
           path: "/register",
           element: <Register></Register>,
         },
+        namazRoute,
       ],
     },
   ],
