@@ -14,6 +14,8 @@ const Settings = lazy(() => import("./pages/Settings"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const Inbox = lazy(() => import("./pages/Inbox"));
 const JamaatRespond = lazy(() => import("./pages/JamaatRespond"));
+const Report = lazy(() => import("./pages/Report"));
+const JamaatCalendar = lazy(() => import("./pages/JamaatCalendar"));
 const AdminDashboard = lazy(() => import("./admin/AdminDashboard"));
 const auth = (name) => lazy(() => import("./pages/Auth").then((m) => ({ default: m[name] })));
 const Login = auth("NamazLogin");
@@ -41,6 +43,8 @@ export const namazRoute = {
     { path: "calendar", element: <S><Calendar /></S> },
     { path: "qibla", element: <S><Qibla /></S> },
     { path: "tracker", element: <S><Tracker /></S> },
+    { path: "report", element: <S><Report /></S> },
+    { path: "jamaat", element: <S><JamaatCalendar /></S> },
     { path: "settings", element: <S><Settings /></S> },
     { path: "notifications", element: <S><Notifications /></S> },
     { path: "inbox", element: <S><Inbox /></S> },

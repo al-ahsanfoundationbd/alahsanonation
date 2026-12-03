@@ -1,4 +1,4 @@
-// Records a user's answer to a jamaat reminder ("going" / "later" / "prayed"),
+// Records a user's answer to a jamaat reminder ("going" / "later" / "prayed" / "preparing"),
 // stops the remaining reminders for that prayer and updates the prayer tracker.
 // Two ways in:
 //   - a signed one-tap token from a push action, email button or inbox link
@@ -38,10 +38,13 @@ Deno.serve(async (req) => {
   );
   if (error) return json({ error: error.message }, 500);
 
-  // Stop the reminders still queued for this prayer.
-  await db.from("notification_jobs").update({ status: "cancelled", last_error: `answered: ${response}` })
+  // Stop the reminders still queued for this prayer. "Preparing" keeps the
+  // final "jamaat is starting" call.
+  let cancel = db.from("notification_jobs").update({ status: "cancelled", last_error: `answered: ${response}` })
     .eq("user_id", userId).eq("kind", "jamaat_reminder").in("status", ["pending", "retry"])
     .eq("payload->>date", date).eq("payload->>prayer", prayer);
+  if (response === "preparing") cancel = cancel.neq("payload->>minutes", "0");
+  await cancel;
 
   const status = (RESPONSE_TRACKER_STATUS as Record<string, string | null>)[response];
   if (status) {

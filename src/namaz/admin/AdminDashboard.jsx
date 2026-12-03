@@ -293,7 +293,7 @@ function Mosques() {
       title={L("মসজিদ ও জামাত সেটআপ গাইড", "Mosque & jamaat setup guide")}
       doneLabel={L("সেটআপ সম্পন্ন", "Setup complete")}
       steps={guideSteps}
-      tip={L("একাধিক মসজিদ যোগ করা যায়। কোনো মসজিদ সাময়িক বন্ধ রাখতে মুছে না ফেলে টগল বন্ধ করুন; যাঁরা সেটি বেছে নিয়েছেন তাঁদের সেটিংস থেকে যাবে।", "You can add several mosques. To pause one, switch its toggle off instead of deleting it so users' choices are kept.")}
+      tip={L("★ চিহ্ন দিয়ে একটি মসজিদকে ডিফল্ট করুন: যাঁরা শুধু \"রিমাইন্ডার সেট করুন\" চেপেছেন, তাঁরা এই মসজিদের জামাত অনুযায়ী রিমাইন্ডার পাবেন। একাধিক মসজিদ যোগ করা যায়। কোনো মসজিদ সাময়িক বন্ধ রাখতে মুছে না ফেলে টগল বন্ধ করুন; যাঁরা সেটি বেছে নিয়েছেন তাঁদের সেটিংস থেকে যাবে।", "Mark one mosque ★ default: users who only tapped \"Set reminders\" get reminders for its jamaat. You can add several mosques. To pause one, switch its toggle off instead of deleting it so users' choices are kept.")}
     />
     <Card>
       <SectionTitle>🕌 {L("মসজিদ ও জামাতের সময়", "Mosques & jamaat times")}</SectionTitle>
@@ -322,6 +322,13 @@ function Mosques() {
             <strong>{m.name}</strong>{m.area && <span className="text-gray-500">({m.area})</span>}
             <span className="text-xs text-gray-600 dark:text-slate-300">{JAMAAT_KEYS.filter((k) => m.jamaat_times?.[k]).map((k) => `${prayerLabel(k, lang)} ${m.jamaat_times[k]}`).join(" · ")}</span>
             <span className="ms-auto flex items-center gap-1">
+              <Button variant="ghost" className={`!min-h-0 ${m.is_default ? "text-[#C9A227]" : "text-gray-400"}`} title={L("ডিফল্ট মসজিদ: যাঁরা মসজিদ বাছেননি তাঁরা এটি অনুসরণ করবেন", "Default mosque: users who haven't picked one follow it")}
+                onClick={async () => {
+                  const clear = await supabase.from("mosques").update({ is_default: false }).eq("is_default", true);
+                  if (clear.error) return toast.error(clear.error.message);
+                  if (!m.is_default) { const { error } = await supabase.from("mosques").update({ is_default: true, is_active: true }).eq("id", m.id); if (error) return toast.error(error.message); }
+                  toast.success("✓"); reload();
+                }}>{m.is_default ? "★" : "☆"} <span className="text-xs">{L("ডিফল্ট", "Default")}</span></Button>
               <input type="checkbox" className="toggle toggle-primary toggle-sm" checked={m.is_active} aria-label="active" onChange={async (e) => { await supabase.from("mosques").update({ is_active: e.target.checked }).eq("id", m.id); reload(); }} />
               <Button variant="ghost" className="!min-h-0" onClick={() => { setEditing(m.id); setForm({ name: m.name, area: m.area || "", note: m.note || "", jamaat_times: m.jamaat_times || {} }); }}>✎</Button>
               <Button variant="ghost" className="!min-h-0 text-red-600" onClick={async () => { if (!confirm(L("মসজিদটি মুছে ফেলবেন?", "Delete this mosque?"))) return; await supabase.from("mosques").delete().eq("id", m.id); reload(); }}>✕</Button>
@@ -331,6 +338,120 @@ function Mosques() {
       </ul>
     </Card>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- Date-wise jamaat calendar
+const monthDays = (ym) => {
+  const n = new Date(Date.UTC(ym.year, ym.month, 0)).getUTCDate();
+  return Array.from({ length: n }, (_, i) => `${ym.year}-${String(ym.month).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`);
+};
+function JamaatCalendarAdmin() {
+  const { supabase, lang } = useNamaz();
+  const L = useL();
+  const [mosques] = useRows("mosques", (q) => q.order("name"));
+  const [mosqueId, setMosqueId] = useState("");
+  const d = new Date();
+  const [ym, setYm] = useState({ year: d.getFullYear(), month: d.getMonth() + 1 });
+  const [saved, setSaved] = useState({});
+  const [draft, setDraft] = useState({});
+  const [bulk, setBulk] = useState({ from: "", to: "", prayer: "fajr", time: "" });
+  const [busy, setBusy] = useState(false);
+  const days = monthDays(ym);
+  const mosque = mosques.find((m) => m.id === mosqueId) || null;
+
+  useEffect(() => { if (!mosqueId && mosques.length) setMosqueId((mosques.find((m) => m.is_default) || mosques[0]).id); }, [mosques, mosqueId]);
+  const load = useCallback(async () => {
+    if (!mosqueId) return;
+    const { data, error } = await supabase.from("mosque_jamaat_calendar").select("*").eq("mosque_id", mosqueId).gte("jamaat_date", days[0]).lte("jamaat_date", days[days.length - 1]);
+    if (error) return toast.error(error.message);
+    const map = Object.fromEntries((data || []).map((r) => [String(r.jamaat_date).slice(0, 10), { ...(r.jamaat_times || {}), note: r.note || "" }]));
+    setSaved(map); setDraft(map);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase, mosqueId, ym]);
+  useEffect(() => { load(); }, [load]);
+
+  const set = (date, k, v) => setDraft((x) => ({ ...x, [date]: { ...(x[date] || {}), [k]: v } }));
+  const applyBulk = () => {
+    if (!bulk.from || !bulk.to || !isValidJamaatSpec(bulk.time)) return toast.error(L("শুরু ও শেষ তারিখ এবং সঠিক সময় (যেমন 05:30 বা +10) দিন", "Give start and end dates and a valid time (e.g. 05:30 or +10)"));
+    setDraft((x) => { const n = { ...x }; for (const day of days) if (day >= bulk.from && day <= bulk.to) n[day] = { ...(n[day] || {}), [bulk.prayer]: bulk.time.trim() }; return n; });
+    toast(L("নিচের ঘরগুলো পূরণ হয়েছে, \"সংরক্ষণ\" চাপুন", "Filled below — press Save"), { icon: "✍️" });
+  };
+  const save = async () => {
+    setBusy(true);
+    const upserts = []; const deletes = [];
+    for (const day of days) {
+      const row = draft[day] || {};
+      const times = Object.fromEntries(JAMAAT_KEYS.map((k) => [k, String(row[k] || "").trim()]).filter(([, v]) => v));
+      const bad = Object.entries(times).find(([, v]) => !isValidJamaatSpec(v));
+      if (bad) { setBusy(false); return toast.error(`${day} · ${prayerLabel(bad[0], lang)}: "13:30" / "+10"`); }
+      const note = String(row.note || "").trim();
+      if (Object.keys(times).length || note) upserts.push({ mosque_id: mosqueId, jamaat_date: day, jamaat_times: times, note: note || null });
+      else if (saved[day]) deletes.push(day);
+    }
+    if (upserts.length) { const { error } = await supabase.from("mosque_jamaat_calendar").upsert(upserts, { onConflict: "mosque_id,jamaat_date" }); if (error) { setBusy(false); return toast.error(error.message); } }
+    if (deletes.length) { const { error } = await supabase.from("mosque_jamaat_calendar").delete().eq("mosque_id", mosqueId).in("jamaat_date", deletes); if (error) { setBusy(false); return toast.error(error.message); } }
+    setBusy(false); toast.success(L("জামাতের ক্যালেন্ডার সংরক্ষণ হয়েছে। পরের রিমাইন্ডার থেকেই নতুন সময় ধরা হবে।", "Jamaat calendar saved. Reminders use the new times from the next run.")); load();
+  };
+  const shift = (n) => setYm(({ year, month }) => { const m = month + n; return { year: year + Math.floor((m - 1) / 12), month: ((m - 1 + 1200) % 12) + 1 }; });
+
+  if (!mosques.length) return <Notice tone="gold">{L("আগে \"মসজিদ ও জামাত\" ট্যাবে একটি মসজিদ যোগ করুন।", "Add a mosque in the Mosques & jamaat tab first.")}</Notice>;
+  return (
+    <Card>
+      <SectionTitle right={<div className="flex gap-2"><Button variant="outline" onClick={() => shift(-1)}>‹</Button><span className="self-center text-sm font-medium">{ym.year}-{String(ym.month).padStart(2, "0")}</span><Button variant="outline" onClick={() => shift(1)}>›</Button></div>}>
+        📅 {L("তারিখভিত্তিক জামাতের ক্যালেন্ডার", "Date-wise jamaat calendar")}
+      </SectionTitle>
+      <p className="mb-3 text-xs text-gray-500">{L("যে দিনে জামাতের সময় মসজিদের স্বাভাবিক সময় থেকে আলাদা, শুধু সেই ঘরে সময় লিখুন (24 ঘণ্টা, যেমন 05:30, অথবা +10)। খালি ঘরে স্বাভাবিক সময় ধরা হবে (ধূসর লেখা)। ব্যবহারকারীদের কিছু করতে হবে না, রিমাইন্ডার নিজে থেকেই নতুন সময় ধরবে।", "Only fill the days whose jamaat differs from the mosque's usual time (24-hour, e.g. 05:30, or +10). Empty cells use the usual time (grey). Users don't need to do anything; reminders follow automatically.")}</p>
+      <select className={`${inputCls} mb-3 max-w-sm`} value={mosqueId} onChange={(e) => setMosqueId(e.target.value)}>
+        {mosques.map((m) => <option key={m.id} value={m.id}>{m.name}{m.is_default ? " ★" : ""}</option>)}
+      </select>
+      <div className="mb-4 grid gap-2 rounded-xl border border-dashed border-gray-300 p-3 sm:grid-cols-5 dark:border-slate-600">
+        <Field label={L("শুরুর তারিখ", "From")}><input type="date" className={inputCls} min={days[0]} max={days[days.length - 1]} value={bulk.from} onChange={(e) => setBulk({ ...bulk, from: e.target.value })} /></Field>
+        <Field label={L("শেষ তারিখ", "To")}><input type="date" className={inputCls} min={days[0]} max={days[days.length - 1]} value={bulk.to} onChange={(e) => setBulk({ ...bulk, to: e.target.value })} /></Field>
+        <Field label={L("ওয়াক্ত", "Prayer")}><select className={inputCls} value={bulk.prayer} onChange={(e) => setBulk({ ...bulk, prayer: e.target.value })}>{JAMAAT_KEYS.map((k) => <option key={k} value={k}>{prayerLabel(k, lang)}</option>)}</select></Field>
+        <Field label={L("সময়", "Time")}><input className={inputCls} placeholder="05:30" value={bulk.time} onChange={(e) => setBulk({ ...bulk, time: e.target.value })} /></Field>
+        <div className="flex items-end"><Button variant="outline" className="w-full" onClick={applyBulk}>{L("একসাথে বসান", "Fill range")}</Button></div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] text-xs">
+          <thead><tr className="text-gray-500"><th className="p-1 text-start">{L("তারিখ", "Date")}</th>{JAMAAT_KEYS.map((k) => <th key={k} className="p-1 text-start">{prayerLabel(k, lang)}</th>)}<th className="p-1 text-start">{L("নোট", "Note")}</th></tr></thead>
+          <tbody>
+            {days.map((day) => (
+              <tr key={day} className={`border-t border-gray-100 dark:border-slate-800 ${saved[day] ? "bg-amber-50 dark:bg-amber-500/10" : ""}`}>
+                <td className="p-1 font-medium">{day.slice(8)}</td>
+                {JAMAAT_KEYS.map((k) => (
+                  <td key={k} className="p-1"><input className={`${inputCls} !px-2 !py-1`} placeholder={mosque?.jamaat_times?.[k] || "—"} value={draft[day]?.[k] || ""} onChange={(e) => set(day, k, e.target.value)} aria-label={`${day} ${k}`} /></td>
+                ))}
+                <td className="p-1"><input className={`${inputCls} !px-2 !py-1`} value={draft[day]?.note || ""} onChange={(e) => set(day, "note", e.target.value)} aria-label={`${day} note`} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Button className="mt-4" onClick={save} disabled={busy}>{busy ? "…" : L("সংরক্ষণ", "Save")}</Button>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- Adhan
+function AdhanAdmin() {
+  const { isSuperAdmin } = useNamaz();
+  const L = useL();
+  const [settings, save] = usePlatform();
+  const cur = settings.adhan || { enabled: true, audio_url: "/namaz-adhan.mp3" };
+  const [form, setForm] = useState(null);
+  const f = form || cur;
+  return (
+    <Card>
+      <SectionTitle>🔊 {L("আজানের শব্দ", "Adhan sound")}</SectionTitle>
+      <p className="mb-2 text-xs text-gray-500">{L("ওয়াক্ত শুরু হলে অ্যাপ খোলা থাকলে এই আজান বাজবে, আর নোটিফিকেশনে চাপ দিলে আজানের পপআপ খুলবে। নিজের রেকর্ডিং ব্যবহার করতে MP3 ফাইলের লিংক দিন।", "When the waqt begins this adhan plays if the app is open, and tapping a notification opens the adhan pop-up. Paste an MP3 link to use your own recording.")}</p>
+      <Toggle label={L("আজান চালু", "Adhan on")} checked={f.enabled !== false} disabled={!isSuperAdmin} onChange={(v) => setForm({ ...f, enabled: v })} />
+      <Field label={L("আজানের অডিও লিংক", "Adhan audio link")}><input className={inputCls} disabled={!isSuperAdmin} value={f.audio_url || ""} onChange={(e) => setForm({ ...f, audio_url: e.target.value })} /></Field>
+      <div className="mt-3 flex gap-2">
+        <Button variant="outline" onClick={() => new Audio(f.audio_url || "/namaz-adhan.mp3").play().catch(() => toast.error("✕"))}>▶ {L("শুনে দেখুন", "Preview")}</Button>
+        {isSuperAdmin && <Button onClick={async () => { if (await save("adhan", { enabled: f.enabled !== false, audio_url: (f.audio_url || "").trim() || "/namaz-adhan.mp3" }, true)) { setForm(null); } }}>{L("সংরক্ষণ", "Save")}</Button>}
+      </div>
+    </Card>
   );
 }
 
@@ -567,7 +688,7 @@ const AdminDashboard = () => {
   const { t, isSuperAdmin } = useNamaz();
   const L = useL();
   const tabs = [
-    ["", L("সারসংক্ষেপ", "Overview")], ["users", L("ব্যবহারকারী", "Users")], ["prayer", L("নামাজ ও হিসাব", "Prayer & calculation")], ["mosques", L("মসজিদ ও জামাত", "Mosques & jamaat")],
+    ["", L("সারসংক্ষেপ", "Overview")], ["users", L("ব্যবহারকারী", "Users")], ["prayer", L("নামাজ ও হিসাব", "Prayer & calculation")], ["mosques", L("মসজিদ ও জামাত", "Mosques & jamaat")], ["jamaat-calendar", L("জামাত ক্যালেন্ডার", "Jamaat calendar")],
     ["notifications", L("নোটিফিকেশন ও শিডিউলার", "Notifications & scheduler")], ["templates", L("টেমপ্লেট", "Templates")],
     ["announcements", L("ঘোষণা", "Announcements")], ["ramadan", L("রমজান", "Ramadan")], ["platform", L("প্ল্যাটফর্ম ও নিরাপত্তা", "Platform & security")],
   ];
@@ -587,7 +708,8 @@ const AdminDashboard = () => {
           <Route index element={<Overview />} />
           <Route path="users" element={<Users />} />
           <Route path="prayer" element={<Prayer />} />
-          <Route path="mosques" element={<Mosques />} />
+          <Route path="mosques" element={<><Mosques /><AdhanAdmin /></>} />
+          <Route path="jamaat-calendar" element={<JamaatCalendarAdmin />} />
           <Route path="notifications" element={<NotificationsAdmin />} />
           <Route path="templates" element={<Templates />} />
           <Route path="announcements" element={<Announcements />} />

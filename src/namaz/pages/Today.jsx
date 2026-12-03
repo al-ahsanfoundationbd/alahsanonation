@@ -8,6 +8,8 @@ import { clock, countdown, hijriLabel, longDate, prayerLabel } from "../lib/form
 import { localNumber } from "../i18n";
 import { FALLBACK_METHODS } from "../data/methods";
 import JamaatToday from "../components/JamaatToday";
+import OneTapReminder from "../components/OneTapReminder";
+import { useJamaat } from "../hooks/useJamaat";
 
 const Today = () => {
   const { t, lang, activeLocation, locationChosen, prayerOpts, timeZone, settings, supabase } = useNamaz();
@@ -21,6 +23,7 @@ const Today = () => {
   const current = useMemo(() => currentPrayer(prayerOpts, new Date()), [prayerOpts, minuteKey]);
   const [announcements, setAnnouncements] = useState([]);
   const [methods, setMethods] = useState(FALLBACK_METHODS);
+  const jamaat = useJamaat(today);
 
   useEffect(() => {
     if (!supabase) return;
@@ -43,6 +46,8 @@ const Today = () => {
           {t("defaultLocationNotice")}
         </Notice>
       )}
+
+      <OneTapReminder jamaat={jamaat} />
 
       <section className="rounded-3xl bg-gradient-to-br from-[#4A90E2] to-[#3A75C4] p-6 text-white shadow-lg sm:p-8" aria-live="polite">
         <div className="flex flex-wrap justify-between gap-6">
@@ -89,7 +94,7 @@ const Today = () => {
         </ul>
       </section>
 
-      <JamaatToday times={times} today={today} now={now} />
+      <JamaatToday times={times} today={today} now={now} jamaat={jamaat} />
 
       <Card className="grid gap-3 text-sm sm:grid-cols-2">
         <p><span className="text-gray-500 dark:text-slate-400">{t("method")}: </span><strong>{methodName}</strong></p>

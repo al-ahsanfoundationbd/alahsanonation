@@ -7,7 +7,7 @@ import { prayerLabel } from "../lib/format";
 import { JAMAAT_KEYS, JAMAAT_LEADS, JAMAAT_REPEATS, isValidJamaatSpec } from "../lib/jamaat";
 import { localNumber } from "../i18n";
 
-const EMPTY = { enabled: false, mosque_id: null, custom_times: {}, lead_minutes: 30, repeat_minutes: 5 };
+const EMPTY = { enabled: false, mosque_id: null, custom_times: {}, lead_minutes: 30, repeat_minutes: 5, start_from_waqt: true };
 
 /** Jamaat reminders: pick a mosque (or your own times) and how early to start reminding. */
 const JamaatSettings = ({ channelsOn, onSaved }) => {
@@ -20,7 +20,7 @@ const JamaatSettings = ({ channelsOn, onSaved }) => {
   const load = useCallback(async () => {
     if (!supabase || !user) return;
     const [m, p] = await Promise.all([
-      supabase.from("mosques").select("id,name,area,jamaat_times").eq("is_active", true).order("name"),
+      supabase.from("mosques").select("id,name,area,jamaat_times,is_default").eq("is_active", true).order("name"),
       supabase.from("jamaat_preferences").select("*").eq("user_id", user.id).maybeSingle(),
     ]);
     setMosques(m.data || []);
@@ -29,7 +29,8 @@ const JamaatSettings = ({ channelsOn, onSaved }) => {
   useEffect(() => { load(); }, [load]);
 
   if (!jp) return null;
-  const mosque = mosques.find((m) => m.id === jp.mosque_id) || null;
+  const defaultMosque = mosques.find((m) => m.is_default) || null;
+  const mosque = mosques.find((m) => m.id === jp.mosque_id) || defaultMosque;
   const set = (k, v) => setJp((p) => ({ ...p, [k]: v }));
   const setTime = (k, v) => setJp((p) => ({ ...p, custom_times: { ...p.custom_times, [k]: v } }));
 
@@ -42,7 +43,7 @@ const JamaatSettings = ({ channelsOn, onSaved }) => {
     setBusy(true);
     const { error } = await supabase.from("jamaat_preferences").upsert({
       user_id: user.id, enabled: !!jp.enabled, mosque_id: jp.mosque_id || null, custom_times: custom,
-      lead_minutes: Number(jp.lead_minutes), repeat_minutes: Number(jp.repeat_minutes),
+      lead_minutes: Number(jp.lead_minutes), repeat_minutes: Number(jp.repeat_minutes), start_from_waqt: !!jp.start_from_waqt,
     }, { onConflict: "user_id" });
     setBusy(false);
     if (error) return toast.error(error.message);
@@ -53,20 +54,21 @@ const JamaatSettings = ({ channelsOn, onSaved }) => {
     <Card>
       <SectionTitle>🕌 {L("জামাতের রিমাইন্ডার", "Jamaat reminders")}</SectionTitle>
       <p className="mb-2 text-sm text-gray-600 dark:text-slate-300">
-        {L("ওয়াক্ত শুরুর সময় নয়, আপনার মসজিদের জামাতের সময় ধরে রিমাইন্ডার যাবে। জামাতের আগে থেকে নির্দিষ্ট সময় পর পর পুশ নোটিফিকেশন আসবে, যতক্ষণ না আপনি \"নামাজে যাচ্ছি\" বা \"পরে পড়ব\" চাপেন অথবা জামাত শুরু হয়। ইমেইল ও ইনবক্সে একবারই যাবে।",
-          "Reminders follow your mosque's jamaat time, not the start of the waqt. Push notifications repeat until you tap \"Going\" or \"Later\", or the jamaat starts. Email and inbox get one message.")}
+        {L("ওয়াক্ত শুরু হলেই আজানের বার্তা যাবে, তারপর জামাত শুরু হওয়া পর্যন্ত নির্দিষ্ট মিনিট পর পর পুশ নোটিফিকেশন আসবে, যতক্ষণ না আপনি \"প্রস্তুত হচ্ছি\" বা \"পরে পড়ব\" চাপেন। ইমেইল ও ইনবক্সে একবারই যাবে।",
+          "The adhan message goes out when the waqt begins, then push notifications repeat until the jamaat starts, unless you tap \"Getting ready\" or \"Later\". Email and inbox get one message.")}
       </p>
       {!channelsOn && <div className="mb-2"><Notice tone="gold">{L("উপরে অন্তত একটি চ্যানেল (পুশ, ইমেইল বা ইনবক্স) চালু করে সংরক্ষণ করুন। বারবার রিমাইন্ডার শুধু পুশে আসে।", "Turn on at least one channel above and save. Repeating reminders arrive by push only.")}</Notice></div>}
       <Toggle label={L("জামাত রিমাইন্ডার চালু", "Jamaat reminders on")} checked={jp.enabled} onChange={(v) => set("enabled", v)} />
+      <Toggle label={L("ওয়াক্ত শুরু থেকেই রিমাইন্ডার", "Start at the waqt")} description={L("চালু থাকলে আজানের সময় থেকে জামাত পর্যন্ত মনে করানো হবে; বন্ধ থাকলে জামাতের নির্দিষ্ট মিনিট আগে থেকে।", "On: from the adhan until the jamaat. Off: from a set number of minutes before the jamaat.")} checked={jp.start_from_waqt} onChange={(v) => set("start_from_waqt", v)} />
       <div className="mt-2 grid gap-3 sm:grid-cols-3">
         <Field label={L("আমার মসজিদ", "My mosque")}>
           <select className={inputCls} value={jp.mosque_id || ""} onChange={(e) => set("mosque_id", e.target.value || null)}>
-            <option value="">{L("— নিজে সময় দেব —", "— I'll enter my own times —")}</option>
+            <option value="">{defaultMosque ? L(`— অ্যাডমিনের নির্ধারিত (${defaultMosque.name}) —`, `— Admin's default (${defaultMosque.name}) —`) : L("— নিজে সময় দেব —", "— I'll enter my own times —")}</option>
             {mosques.map((m) => <option key={m.id} value={m.id}>{m.name}{m.area ? ` (${m.area})` : ""}</option>)}
           </select>
         </Field>
         <Field label={L("জামাতের কত আগে থেকে", "Start reminding")}>
-          <select className={inputCls} value={jp.lead_minutes} onChange={(e) => set("lead_minutes", Number(e.target.value))}>
+          <select className={inputCls} disabled={jp.start_from_waqt} value={jp.lead_minutes} onChange={(e) => set("lead_minutes", Number(e.target.value))}>
             {JAMAAT_LEADS.map((n) => <option key={n} value={n}>{n === 60 ? L("১ ঘণ্টা আগে", "1 hour before") : `${localNumber(n, lang)} ${L("মিনিট আগে", "minutes before")}`}</option>)}
           </select>
         </Field>

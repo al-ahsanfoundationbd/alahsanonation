@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as adhan from "adhan";
 import {
-  effectiveSpec, isValidJamaatSpec, jamaatTimesForDay, reminderOffsets, resolveJamaatSpec, signJamaatToken, verifyJamaatToken,
+  effectiveSpec, isValidJamaatSpec, jamaatTimesForDay, mosqueForDate, pickMosque, reminderOffsets, resolveJamaatSpec, signJamaatToken, verifyJamaatToken, waqtReminderOffsets,
 } from "../../../supabase/functions/_shared/jamaatCore.js";
-import { planJamaatJobsForUser, renderJob, skipReason } from "../../../supabase/functions/_shared/notifyCore.js";
+import { planJamaatJobsForUser, planUserJobs, renderJob, skipReason } from "../../../supabase/functions/_shared/notifyCore.js";
 import { computeDay } from "../../../supabase/functions/_shared/prayerCore.js";
 
 const TZ = "Asia/Dhaka";
@@ -87,5 +87,72 @@ describe("answer tokens", () => {
     expect(await verifyJamaatToken({ ...fields, p: "asr", s }, "secret-secret-secret")).toBe(false);
     expect(await verifyJamaatToken({ ...fields, s }, "other-secret-value!!")).toBe(false);
     expect(await verifyJamaatToken({ ...fields, s }, "secret-secret-secret", new Date(Number(fields.e) * 1000 + 1000))).toBe(false);
+  });
+});
+
+describe("reminders from the start of the waqt (one-tap)", () => {
+  it("starts at the waqt and repeats until the jamaat", () => {
+    const waqt = new Date("2026-12-03T06:07:00Z");
+    const at = new Date("2026-12-03T06:30:00Z");
+    expect(waqtReminderOffsets(waqt, at, 5)).toEqual([23, 18, 13, 8, 3, 0]);
+    expect(waqtReminderOffsets(waqt, at, 10)).toEqual([23, 13, 3, 0]);
+    expect(waqtReminderOffsets(at, waqt, 5)).toEqual([0]);
+    expect(waqtReminderOffsets(null, at, 5)).toEqual([0]);
+    // never more than two hours of reminders
+    expect(waqtReminderOffsets(new Date("2026-12-03T02:00:00Z"), at, 10)[0]).toBe(120);
+  });
+
+  it("applies the admin's date-wise calendar over the usual times", () => {
+    const mosque = { id: "m1", name: "Baitul Aman", jamaat_times: { fajr: "05:30", dhuhr: "13:30" } };
+    const cal = [{ mosque_id: "m1", jamaat_date: "2026-12-03", jamaat_times: { fajr: "05:45", asr: "bad" }, note: "winter" }];
+    expect(mosqueForDate(mosque, cal, "2026-12-03").jamaat_times).toEqual({ fajr: "05:45", dhuhr: "13:30" });
+    expect(mosqueForDate(mosque, cal, "2026-12-04")).toBe(mosque);
+    expect(mosqueForDate(null, cal, "2026-12-03")).toBe(null);
+  });
+
+  it("falls back to the admin's default mosque", () => {
+    const list = [{ id: "a" }, { id: "b", is_default: true }];
+    expect(pickMosque({ mosque_id: "a" }, list).id).toBe("a");
+    expect(pickMosque({ mosque_id: null }, list).id).toBe("b");
+    expect(pickMosque({}, [{ id: "a" }])).toBe(null);
+  });
+
+  const jamaat = { enabled: true, start_from_waqt: true, repeat_minutes: 5, custom_times: {} };
+  const mosque = { id: "m1", name: "Baitul Aman", jamaat_times: { dhuhr: "12:30" } };
+  const now = new Date("2026-12-03T05:00:00Z"); // 11:00 in Dhaka (Thursday)
+  const times = computeDay(adhan, { ...DHAKA, date: "2026-12-03", timeZone: TZ });
+
+  it("opens with the adhan message at the waqt and uses the calendar time", () => {
+    const calendar = [{ mosque_id: "m1", jamaat_date: "2026-12-03", jamaat_times: { dhuhr: "12:40" } }];
+    const rows = planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque, calendar, location: DHAKA, settings: {}, now, lookaheadHours: 6 });
+    const push = rows.filter((r) => r.channel === "push" && r.payload.prayer === "dhuhr");
+    expect(push[0].scheduled_at).toBe(times.dhuhr.toISOString());
+    expect(push[0].template_key).toBe("jamaat_adhan");
+    expect(push[0].payload.adhan).toBe(true);
+    expect(push.at(-1).payload.prayer_time).toBe("2026-12-03T06:40:00.000Z");
+    expect(push.at(-1).template_key).toBe("jamaat_now");
+    const gaps = push.slice(0, -1).map((r, i, a) => (i ? (new Date(r.scheduled_at) - new Date(a[i - 1].scheduled_at)) / 60000 : 5));
+    expect(gaps.every((g) => g === 5)).toBe(true);
+    expect(rows.filter((r) => r.channel === "email" && r.payload.prayer === "dhuhr")).toHaveLength(1);
+  });
+
+  it("does not send the regular 'prayer time' message on top of the adhan message", () => {
+    const p2 = { ...prefs, prayer_offsets: { dhuhr: [15, 0] } };
+    const rows = planUserJobs(adhan, { user, prefs: p2, jamaat, mosque, location: DHAKA, settings: {}, now, lookaheadHours: 6 });
+    const dhuhrRegular = rows.filter((r) => r.kind === "prayer_reminder" && r.payload.prayer === "dhuhr");
+    expect(dhuhrRegular.map((r) => r.payload.minutes).sort()).toEqual([15, 15, 15]);
+    const withoutJamaat = planUserJobs(adhan, { user, prefs: p2, jamaat: null, location: DHAKA, settings: {}, now, lookaheadHours: 6 });
+    expect(withoutJamaat.filter((r) => r.payload.prayer === "dhuhr" && r.payload.minutes === 0)).toHaveLength(3);
+  });
+
+  it("'Getting ready' stops the repeats but keeps the 'jamaat is starting' call", () => {
+    const rows = planJamaatJobsForUser(adhan, { user, prefs, jamaat, mosque, location: DHAKA, settings: {}, now, lookaheadHours: 6 });
+    const push = rows.filter((r) => r.channel === "push");
+    const mid = push[1];
+    const last = push.at(-1);
+    const ctx = { prefs, emailVerified: true, jamaat: { enabled: true }, jamaatAnswered: "preparing" };
+    expect(skipReason(mid, { ...ctx, now: new Date(mid.scheduled_at) })).toBe("user already answered");
+    expect(skipReason(last, { ...ctx, now: new Date(last.scheduled_at) })).toBe(null);
+    expect(skipReason(last, { ...ctx, jamaatAnswered: "later", now: new Date(last.scheduled_at) })).toBe("user already answered");
   });
 });
